@@ -244,6 +244,18 @@ externalRefs:
     }
   });
 
+  it('refuses a page with no id', async () => {
+    await expect(
+      svc.prepareMarkdownWrite(
+        {} as any,
+        'w',
+        `---\ntype: Event\nisPartOf: hub:data-delivery\n---\n`,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: LeonardoErrorCode.EMPTY_PROPERTIES },
+    });
+  });
+
   it('refuses a non-Hub root', async () => {
     await expect(
       svc.prepareMarkdownWrite(

@@ -20,7 +20,21 @@ export const InvitationEmail = ({
     <MailBody>
       <Section style={content}>
         <Text style={paragraph}>Hi there,</Text>
-        <Text style={paragraph}>You have been invited to Docmost.</Text>
+        <Text style={paragraph}>
+          You have been invited to the Leonardo Wiki — the Centre knowledge
+          tree (Docmost LT4): hubs, programmes, projects, and people.
+        </Text>
+        <Text style={paragraph}>
+          Agent rule: find the narrowest Hub, Programme, Project, or Service
+          for the work; register that page in the repo AGENTS.md; keep lasting
+          context on that page. AGENTS.md holds the pointer; the page holds the
+          content. Writes need reason and provenance.
+        </Text>
+        <Text style={paragraph}>
+          After you accept: Home → Settings → Agents → choose a name and add an
+          agent → mint key → ask your Claude instance where to put the key. The
+          agent inherits your rights.
+        </Text>
         {message && (
           <>
             {invitedByName && (

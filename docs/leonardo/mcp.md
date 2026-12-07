@@ -13,12 +13,20 @@ There is no `restore_version` tool. The server has no route that restores a
 history row. `get_version` reads one row. There is no `get_attachment_text`
 tool. `get_attachment` returns the file name and url, not the bytes.
 
-Search, query, and `list_pages` leave out a page that has `supersededBy`
+Search, query, and `find` leave out a page that has `supersededBy`
 unless `includeSuperseded` is true. They also leave out a page whose
 `actualEndDate` is before today unless `includeEnded` is true. A page whose
-class is a decision or a log stays out unless `kinds` asks for it. A page
-with `scope: learned` stays out unless `scopes` asks for it. A page with no
-class counts as an ordinary page. A page with no scope counts as own.
+class is a decision or a log stays out of search and query unless `kinds`
+asks for it. A page with `scope: learned` stays out of search and query
+unless `scopes` asks for it. A page with no class counts as an ordinary
+page. A page with no scope counts as own.
+
+`find` is Linux `find`. `path` is the start: a space slug, then
+slash-separated page titles or Sectio ids. A segment other than the space
+slug may be a shell glob (`*`, `?`, `[]`). `name` is `-name` and matches the
+page title. `depth` is `-maxdepth`: 0 is the start page only, 1 adds its
+children, and omitting `depth` walks the whole tree. A path that is only a
+space slug starts at that space's root pages.
 
 `resolve_conflict` does not choose which page is right. It records that a person asked to close the conflict. `open_conflict` needs a Conflicts hub in the space. A person creates that hub. The tool does not.
 
@@ -26,10 +34,8 @@ class counts as an ordinary page. A page with no scope counts as own.
 | --- | --- |
 | `list_spaces` | Spaces the caller belongs to |
 | `search_pages` | Full-text search |
-| `list_pages` | Sidebar pages for a space or a parent |
+| `find` | Linux find over the page tree: path, shell glob, depth |
 | `get_page` | Page as markdown, plus the JSON envelope |
-| `get_tree` | Ontology outline of a space |
-| `get_children` | Child pages of one page |
 | `get_breadcrumbs` | Ancestor chain |
 | `get_history` | Recent versions, with reasons |
 | `get_version` | One history row |

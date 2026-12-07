@@ -5,7 +5,6 @@ import { ModuleRef } from '@nestjs/core';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/server';
 import { User, Workspace } from '@docmost/db/types/entity.types';
-import { PageController } from '../../core/page/page.controller';
 import { SearchController } from '../../core/search/search.controller';
 import { SpaceMemberService } from '../../core/space/services/space-member.service';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
@@ -23,7 +22,6 @@ export type McpCaller = {
 
 @Injectable()
 export class McpToolsService implements OnModuleInit {
-  private pages: PageController;
   private search: SearchController;
   private spaceMembers: SpaceMemberService;
   private properties: PropertyService;
@@ -35,7 +33,6 @@ export class McpToolsService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.pages = this.moduleRef.get(PageController, { strict: false });
     this.search = this.moduleRef.get(SearchController, { strict: false });
     this.spaceMembers = this.moduleRef.get(SpaceMemberService, {
       strict: false,
@@ -54,8 +51,11 @@ export class McpToolsService implements OnModuleInit {
         instructions:
           'Leonardo Wiki (Docmost LT4). Pages carry Sectio frontmatter. ' +
           'Classes and relations: get_page reference:ontology-glossary (Ontology glossary). ' +
-          'Use get_tree for the isPartOf outline. ' +
-          'Use search_pages or list_pages to find pages, get_page to read Markdown + envelope. ' +
+          'Use find to list a page and the tree under it. find is Linux find: path, shell globs, and depth (-maxdepth). ' +
+          'Use search_pages for full text, get_page to read Markdown + envelope. ' +
+          'Find the best place for the current project page — the narrowest Hub, Programme, Project, or Service it is about — and register that page in the repo AGENTS.md. ' +
+          'Use that page for inter-session context, tasks, and anything else that should survive the chat. ' +
+          'Each thing lives in one place. AGENTS.md holds the pointer. The page holds the content. ' +
           (caller.canWrite
             ? 'create_page, update_page, set_properties and verify_page require reason and provenance ' +
               '({tool, host, workspace, conversationId}). Only Hub may be a root. ' +
@@ -166,54 +166,6 @@ export class McpToolsService implements OnModuleInit {
               title: p.title,
               slugId: p.slugId,
             })),
-            nextCursor,
-          });
-        }),
-    );
-
-    server.registerTool(
-      'list_pages',
-      {
-        title: 'List pages',
-        description:
-          'Lists the top-level pages of a space, or the child pages of a page (page tree). Supports limit + cursor.',
-        inputSchema: z.object({
-          spaceId: z.string().uuid().optional(),
-          parentPageId: z.string().min(1).max(64).optional(),
-          limit: z.number().int().min(1).max(100).optional(),
-          cursor: z.string().optional(),
-          includeSuperseded: z.boolean().optional(),
-          includeEnded: z.boolean().optional(),
-        }),
-        annotations: { readOnlyHint: true },
-      },
-      async ({ spaceId, parentPageId, limit, cursor, includeSuperseded, includeEnded }) =>
-        this.run(async () => {
-          if (!spaceId && !parentPageId) {
-            throw new Error('Pass spaceId or parentPageId.');
-          }
-          const result: any = await this.pages.getSidebarPages(
-            { spaceId, pageId: parentPageId } as any,
-            { limit: limit ?? 100, cursor } as any,
-            user,
-          );
-          const items: any[] = (result?.items ?? []).filter(
-            (page) =>
-              (includeSuperseded || page.superseded !== true) &&
-              (includeEnded || page.ended !== true),
-          );
-          const nextCursor = result?.nextCursor ?? null;
-          if (!items.length) {
-            return successText('No pages.', { items: [], nextCursor: null });
-          }
-          const text = items
-            .map(
-              (p) =>
-                `- ${p.title || 'Untitled'} (pageId: ${p.id})${p.hasChildren ? ' [has child pages]' : ''}`,
-            )
-            .join('\n');
-          return successText(text, {
-            items: items.map((p) => ({ pageId: p.id, title: p.title })),
             nextCursor,
           });
         }),

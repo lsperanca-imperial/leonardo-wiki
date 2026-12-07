@@ -1,0 +1,65 @@
+# From batch-platforms.md. Not applied yet.
+source: deploy/reingest/out/review/batch-platforms.md
+parents:
+  service:leonardo-brain: hub:platforms-and-infrastructure
+  service:leonardo-nodes: hub:ai-automation
+  service:leonardo-wiki: hub:ai-automation
+  service:lian: person:llohann
+  service:lisa: person:llohann
+  service:annotation-platform: hub:platforms-and-infrastructure
+  service:caddy: hub:platforms-and-infrastructure
+  service:leonardo-data: hub:platforms-and-infrastructure
+  service:cybersecurity: hub:data-platforms
+  service:embeddings: hub:data-platforms
+  service:retriever: hub:data-platforms
+  service:static-dashboard: hub:data-platforms
+  service:dynamic-dashboard: hub:data-platforms
+  hub:data-platforms: hub:platforms-and-infrastructure
+  project:auth-unification: hub:data-platforms
+  proposal:2026-11-20-bookstack-federated-wiki: service:leonardo-wiki
+  proposal:2026-12-01-conversation-export: service:leonardo-wiki
+  proposal:2026-12-01-organization-tree-general: service:leonardo-wiki
+  proposal:2026-12-01-package-3-human-classes: service:leonardo-wiki
+  proposal:2026-12-01-skills-agents-wiki-sot: service:leonardo-wiki
+  proposal:2026-12-01-tier-a-wiki-pages: service:leonardo-wiki
+  proposal:2026-12-01-top-hubs-vs-box: service:leonardo-wiki
+  proposal:2026-12-01-uat-type-kind-ispartof: service:leonardo-wiki
+  proposal:2026-12-01-using-leonardo-docs: service:leonardo-wiki
+  proposal:roadmap: service:leonardo-wiki
+  proposal:2026-12-01-box-transverse: service:embeddings
+  reference:gastown-adoption-scope-2026-11-28: hub:ai-automation
+  reference:imperial-onedrive: service:leonardo-data
+  reference:monday-mcp-auth: service:leonardo-data
+  reference:wordpress-mcp-auth: service:static-dashboard
+  reference:auth-stores: project:auth-unification
+  reference:auth-unification-plan-2026-10-23: project:auth-unification
+  reference:data-inventory: project:data-architecture
+  reference:dviz-production-deploy: service:dynamic-dashboard
+  reference:visualization-v1-production: service:static-dashboard
+  reference:retriever-production-deploy: service:retriever
+  reference:hetzner-platforms-inventory: hub:data-platforms
+  reference:no-ssh-annotator-options-2026-10-26: service:annotation-platform
+  reference:no-ssh-annotators-thread-2026-10-26: service:annotation-platform
+  reference:wordfence-triage-2026-11-17: service:cybersecurity
+  reference:wp-user-roles: service:static-dashboard
+classes:
+  service:lian: Person
+  service:lisa: Person
+  service:cybersecurity: Hub
+  reference:auth-unification-plan-2026-10-23: Proposal
+  reference:no-ssh-annotators-thread-2026-10-26: Event
+drops:
+  - project:database
+  - project:frontend
+  - project:iretriever
+  - project:nginx
+merges:
+  service:leonardo-caddy: service:caddy
+unplaced:
+  - reference:labs-discovery
+doubts:
+  - "service:lian and service:lisa reclassed Person under person:llohann. They are agents, not humans."
+  - "service:cybersecurity reclassed Hub under hub:data-platforms. The page calls itself an ops subhub and says it is not a fourth platform."
+  - "service:caddy moved from hub:data-platforms up to hub:platforms-and-infrastructure. The edge is wider than the three platforms."
+  - "reference:labs-discovery has no parent in this batch. Labs are going to General."
+  - "reference:wordpress-mcp-auth and reference:wp-user-roles reparented to service:static-dashboard. The process runs on leonardo-data."

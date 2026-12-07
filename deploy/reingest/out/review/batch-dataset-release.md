@@ -1,0 +1,61 @@
+# Re-ingest review — dataset release batch
+
+Read each canonical file named in `deploy/reingest/out/targets.jsonl` (members checked; only `hub:dataset-release` has a second member, the `crawl-release` redirect stub). Locked: `hub:data-lab` is a Hub in General and the four roots are part of it; Decision pages are not reviewed; `hub:dataset-release` stays a Hub under `hub:data-delivery` when the page is a real ongoing subject.
+
+| id | verdict | class | parent | why | doubt |
+|---|---|---|---|---|---|
+| `hub:data-lab` | keep | Hub | — (root in General) | Rollup whose job is to say what sits under the lab: the four trees and the child work. The four roots `hub:data-delivery`, `hub:data-development`, `hub:ai-automation`, `hub:platforms-and-infrastructure` are part of this page. | A later General organization page could own it. This file is the work rollup, so it stays a Hub. |
+| `hub:dataset-release` | keep | Hub | `hub:data-delivery` | Ongoing LC ingest subject: grow the dataset by crawl or by vendor buy, then refresh the three consumer platforms. Recurring cycle, with a definition of done, skills, and an explicit on/off list. The `crawl-release` stub only redirects here. | Programme also fits (one ongoing effort across crawl, purchase, and platform refresh). The page also says what belongs under it, so Hub stands. |
+| `project:dataset-release-slice` | keep | Project | `hub:dataset-release` | Lake work package the hub sends agents to: release-folder boundary, retired consolidators, and the local `*.tar` cleanup rule. A lake reader needs that without the full platform-refresh checklist (P3). | The collections paragraph and the start CLI are the same text as `reference:new-collections` and `reference:cloud-pipeline-start-and-processes` (P2). Those sections move; the page stays. |
+| `project:push-and-pull-to-lake` | discard | Reference | — | Flattened copy of `standard_processes/standalone_scripts/push_and_pull_to_lake/README.md`. The page tells the reader to use that README (P1). No page in this set points at the tool (P4). It is a script, so the Project class is wrong. | A one-line pointer from the lake slice would be enough if someone must find the tool by name. |
+| `proposal:2026-10-13-marek-handoff-collection-priority-list` | discard | Decision | `decision:2026-10-13-collection-status-and-priority` | The file says it was promoted into that decision. The decision already holds the handoff rule (name + `priority_level`) and the 2026-10-13 registry edits. This page repeats them (P2, P4). | The decision is outside this review. `reference:new-collections` also states the priority bands. |
+| `proposal:2026-11-02-frozen-universes-box-input-gaps` | keep | Reference | `project:dataset-release-slice` | Audit of Box `davinci_metadata_collection` inputs against `frozen-universes`: regrouped prefixes are acceptable, a deliberate-absence list, and one file that still must be frozen. That finding is not in `reference:new-collections`. | The class on ingest is Proposal. The audit verdict is already stated; only the one freeze row is still open. |
+| `proposal:2026-11-25-weknora-docs-platform` | keep | Proposal | `hub:ai-automation` | Parked bake-off of WeKnora against BookStack for editing and external docs. The only sibling idea the page names is the BookStack / federated-wiki note under AI automation. The dataset-release tag is the Monday leaf, not the subject. | The spin-out deck has one roadmap row for internal and external docs. This page sets the agent-wiki SoT question aside, so `hub:dataset-release` is the other plausible parent. |
+| `proposal:2026-12-01-drop-empty-stakeholders` | keep | Decision | `hub:data-development` | Llohann’s 2026-12-01 call: drop recipient classes `environment` and `nothing` from `STAKEHOLDER_RECIPIENTS` and from future 3D builds. It binds core constants, count-column builders, and the retriever copy. Published parquets stay. | Ingest class is Proposal. Frontmatter says `dataset-release`. The edit is product code in `leonardo-core` and consolidation, which is Data Development. The page leaves the DaVinci `SREC:` label fold alone, so the parent is not `service:davinci`. |
+| `reference:2026-11-02-collection-priorities-and-descriptions` | discard | Reference | `reference:new-collections` | Generated 2026-11-03 dump of `collection_type`, note, and description for every registry collection, plus a companion CSV. `reference:new-collections` already names `collections/registry/{name}.json` as the roster SoT (P1, P3). | The prose is long. Keep it only if release work must read descriptions inside the wiki and must not open the registry. |
+| `reference:2026-11-17-spin-out-ownership-deck` | keep | Reference | `hub:dataset-release` | Final 7-slide ownership deck (19 Nov 2026) for Livio, Marina, and Frank. Slides 1–5 point at `schemas/lake_stages.md`; this page holds the roadmap, the GDPR line, and the Monday ask, which that file does not. | `project:data-architecture` is a host and account map, so it is the wrong parent. The pptx remains the audience file. |
+| `reference:2026-11-18-rfyear-again-matteo-settled` | discard | Event | `decision:rfyear-specified-or-jan-may-t-minus-1-2026-11-18` | Mail thread of 18 Nov 2026. The page says to file it as a decision, and that decision already states the rule, cites this file, and carries Simone’s three-step reading. The extra lines are graph captions with no findings (P2, P3, P4). | Discarding leaves the decision’s source link unresolved until that citation becomes an external mail reference. |
+| `reference:llohann-standing-duties` | keep | Reference | `person:llohann` | Agent handoff for six duties. `person:llohann` already points here (P4). Duty 1 is only the crawl-support slice of dataset release. | Mention-count parenting under `hub:dataset-release` would hide duties 2–6. `hub:data-lab` is the other place an agent starts. |
+| `reference:purchase-order-manifest` | keep | Reference | `hub:dataset-release` | Required JSON fields for a Path 2 vendor purchase order. The hub points at this page (P4). The build steps stay in the `purchase_order_sr` skill. | Short enough to be a section of the hub. The field table is what a purchase reader opens, so the split holds (P3). |
+| `proposal:2026-09-16-pdf-render-ppm-sha256-pymupdf` | keep | Proposal | `project:dataset-release-slice` | Unadopted alternative: PyMuPDF pixmap at 72 DPI as a visual hash, distinct from strip-rewrite and from Ghostscript `pdf_sha256_gs`. The cloud-pipeline page points at it (P4). | The bench headline repeats `reference:pdf-sha256-speed-bench` (P2). Those numbers leave this page. |
+| `proposal:2026-10-02-data-lake-process-registry` | keep | Proposal | `project:dataset-release-slice` | Open proposal: content-addressed blobs so `pdf_sha256` g1 and g4 stop sharing one process name. The cloud-pipeline page is a name list and says it is not content-addressed. | Related to the runs-naming decision. Different subject: blob identity versus the `runs/` filename. |
+| `proposal:2026-10-02-lake-final-runs-process-name` | keep | Decision | `project:dataset-release-slice` | Decided 2026-10-05: `runs/` filename is the pipeline name; JSON `process_name` is the process. Confirmed on `run_entry_v1`. Agents landing a run have to see that rule (P1). | Ingest class is Proposal. The schema also requires `process_name`. This page is the filename rule the schema does not spell out in prose. |
+| `reference:cloud-pipeline-start-and-processes` | keep | Reference | `project:dataset-release-slice` | Catalog the hub and the slice both point at (P4): `run_parallel_pipelines.py` start and destroy, and the `--processes` name tables. Code dicts are the registry SoT; this is the page agents are told to open. | The CLI is a procedure and could live in `data-lake-pipeline`. The speed-bench section repeats `reference:pdf-sha256-speed-bench` (P2). |
+| `reference:new-collections` | keep | Reference | `project:dataset-release-slice` | Definition of a collection (hash → triple), manifest SoT, priority and status bands, preparation versus onboarding, and where inputs live. One long page is the right shape (P3). The null-gvkey audit is a link out, which earns that other page (P4). | Priority bands also appear on `decision:2026-10-13-collection-status-and-priority`. This page is the current convention a collection reader opens. |
+| `reference:pdf-sha256-speed-bench` | keep | Reference | `project:dataset-release-slice` | The measurements: g1, g4, and Ghostscript ppmraw, local and Linode, with the 9.27 min/1000 planning figure. Two other pages copy the headline and should stop (P2). | Planning figure depends on the $0.52/h rate printed here. |
+| `reference:refinitiv-20261015-v5-null-gvkey` | keep | Reference | `project:dataset-release-slice` | How `refinitiv_20261015` was built and why 15,790 null gvkeys are v5 local CR/manual PDFs with an empty `pdfurl`. `reference:new-collections` points at this audit (P4). | Also tagged `davinci`. The finding is the release-roster join, so the parent stays the lake slice. |
+
+## Discard and section merges
+
+**Discard the page**
+
+- `project:push-and-pull-to-lake` — P1, P3, P4. The README in the repo is the document. The wiki file is a second copy, and nothing here cites it.
+- `proposal:2026-10-13-marek-handoff-collection-priority-list` — P2, P4. Same subject as `decision:2026-10-13-collection-status-and-priority`, which this file says it was promoted into. The handoff sentence and the registry edits already live there.
+- `reference:2026-11-02-collection-priorities-and-descriptions` — P1, P3. Generated copy of the registry descriptions. `reference:new-collections` names `collections/registry/` as the roster.
+- `reference:2026-11-18-rfyear-again-matteo-settled` — P2, P3, P4. Same subject as `decision:rfyear-specified-or-jan-may-t-minus-1-2026-11-18`. The mail’s extra lines (captions, the June question, the Sazina note) are properties of that decision.
+
+**Keep the page; move the repeated section**
+
+- `project:dataset-release-slice` — P2. Move “Collections (hash → triple)” onto `reference:new-collections` and the start CLI onto `reference:cloud-pipeline-start-and-processes`. Keep the slice for the lake boundary and the `*.tar` rule.
+- `reference:cloud-pipeline-start-and-processes` — P2. Move the “Speed bench” table onto `reference:pdf-sha256-speed-bench`.
+- `proposal:2026-09-16-pdf-render-ppm-sha256-pymupdf` — P2. Move the bench headline onto `reference:pdf-sha256-speed-bench`. Keep the PyMuPDF proposal.
+
+## Same subject
+
+Same subject as another page that was read, or as a decision those pages name:
+
+- `proposal:2026-10-13-marek-handoff-collection-priority-list` and `decision:2026-10-13-collection-status-and-priority`. The priority bands are also restated on `reference:new-collections`.
+- `reference:2026-11-18-rfyear-again-matteo-settled` and `decision:rfyear-specified-or-jan-may-t-minus-1-2026-11-18`.
+- `reference:2026-11-02-collection-priorities-and-descriptions` and the registry descriptions `reference:new-collections` points at. It is not the same page as the collection definition.
+- `project:dataset-release-slice` section “Start a cloud process” and `reference:cloud-pipeline-start-and-processes`.
+- `project:dataset-release-slice` section “Collections (hash → triple)” and the opening of `reference:new-collections`.
+- `reference:cloud-pipeline-start-and-processes` section “Speed bench” and `reference:pdf-sha256-speed-bench`.
+- `proposal:2026-09-16-pdf-render-ppm-sha256-pymupdf` section “Bench” and `reference:pdf-sha256-speed-bench`.
+
+Read and kept as different subjects:
+
+- `hub:dataset-release` (the recurring ingest cycle) and `project:dataset-release-slice` (lake runs, collections pointer, tar cleanup). The slice says the canonical cycle stays on the hub.
+- `proposal:2026-10-02-data-lake-process-registry` (open blob store) and `proposal:2026-10-02-lake-final-runs-process-name` (decided `runs/` filename).
+- `proposal:2026-11-25-weknora-docs-platform` and `reference:2026-11-17-spin-out-ownership-deck`. The deck has one documentation roadmap row.
+- `reference:refinitiv-20261015-v5-null-gvkey` and the short `refinitiv_20261015` blurb inside the descriptions dump.
+- `reference:llohann-standing-duties` and `hub:dataset-release`. Duty 1 points at the hub; the page is the six-duty handoff.

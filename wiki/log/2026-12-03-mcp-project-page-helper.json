@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-03-mcp-project-page-helper",
+  "date": "2026-12-03",
+  "hub": "leonardo-wiki",
+  "summary": "The MCP helper tells an agent to register the project page in AGENTS.md and keep context on that page.",
+  "details": [
+    "The served instructions now say: find the narrowest place for the current project page, register it in the repo AGENTS.md, and keep inter-session context and tasks on that page.",
+    "leonardo-wiki/AGENTS.md points at hub:leonardo-wiki. The working file stays wiki/projects/leonardo-wiki.md until the cutoff.",
+    "The running image is still leonardo-wiki:0.1.0-leonardo.12 from 2 December. Loopback will not serve the new helper until a rebuild."
+  ],
+  "paths": [
+    "apps/server/src/lt4/mcp/mcp-tools.service.ts",
+    "AGENTS.md",
+    "wiki/projects/leonardo-wiki.md"
+  ]
+}

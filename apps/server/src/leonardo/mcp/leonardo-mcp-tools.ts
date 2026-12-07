@@ -8,6 +8,7 @@ import { PageController } from '../../core/page/page.controller';
 import { PropertyService } from '../properties/property.service';
 import { PageWriteService } from '../page-write/page-write.service';
 import { TreeSyncService } from '../tree/tree-sync.service';
+import { FindService } from '../tree/find.service';
 import { buildPageEnvelope } from './page-envelope';
 import { errorFromUnknown, successText } from './tool-result';
 import {
@@ -58,6 +59,7 @@ export class LeonardoMcpTools {
     private readonly environment: EnvironmentService,
     private readonly agents: AgentService,
     private readonly treeSync: TreeSyncService,
+    private readonly findPages: FindService,
     private readonly savedQueries: SavedQueryService,
     private readonly amendments: AmendmentService,
     @InjectKysely() private readonly db: KyselyDB,
@@ -291,25 +293,38 @@ export class LeonardoMcpTools {
     );
 
     server.registerTool(
-      'get_tree',
+      'find',
       {
-        title: 'Space outline',
+        title: 'Find pages',
         description:
-          'Returns the page tree for a space (Docmost parent = isPartOf). Depth defaults to 3.',
+          'The equivalent of Linux find. path is the start: a space slug, then slash-separated page titles or Sectio ids (general/Leonardo Centre/Labs, or general/hub:labs). A segment other than the space slug may be a shell glob (* ? []). name is -name and matches the page title. depth is -maxdepth: 0 is the start page only, 1 adds its children, and omitting depth walks the whole tree. A path that is only a space slug starts at that space\'s root pages. Each hit has path, pageId, title, id, position, and depth. position is the sidebar key move_page copies. Superseded pages and pages whose actualEndDate is before today are left out unless includeSuperseded or includeEnded is set. A page the caller cannot read is left out, and the walk does not go through it.',
         inputSchema: z.object({
-          spaceId: z.string().uuid(),
-          depth: z.number().int().min(0).max(12).optional(),
+          path: z.string().min(1).max(2000),
+          name: z.string().max(200).optional(),
+          depth: z.number().int().min(0).max(64).optional(),
+          includeSuperseded: z.boolean().optional(),
+          includeEnded: z.boolean().optional(),
         }),
         annotations: { readOnlyHint: true },
       },
-      async ({ spaceId, depth }) => {
+      async ({ path, name, depth, includeSuperseded, includeEnded }) => {
         try {
-          const tree = await this.treeSync.getTree(
-            workspace.id,
-            spaceId,
-            depth ?? 3,
-          );
-          return successText(JSON.stringify(tree, null, 2), { tree });
+          const items = await this.findPages.find(user, {
+            path,
+            name,
+            depth,
+            includeSuperseded,
+            includeEnded,
+          });
+          const text = items.length
+            ? items
+                .map(
+                  (hit) =>
+                    `${hit.path}\n  pageId: ${hit.pageId}\n  id: ${hit.id}\n  position: ${hit.position}\n  depth: ${hit.depth}`,
+                )
+                .join('\n')
+            : 'No pages.';
+          return successText(text, { items });
         } catch (err) {
           return errorFromUnknown(err);
         }
@@ -349,7 +364,7 @@ export class LeonardoMcpTools {
       {
         title: 'Update page',
         description:
-          'Changes title and/or markdown. Modes: append, prepend, replace, str_replace. Frontmatter in markdown is applied to properties. Agents must pass reason and provenance.',
+          'Changes title and/or markdown. Modes: append, prepend, replace, str_replace. Frontmatter in markdown is applied to properties. A write that would leave the page with no id is refused. Agents must pass reason and provenance.',
         inputSchema: z.object({
           pageId: z.string().min(1).max(64),
           title: z.string().min(1).max(500).optional(),
@@ -500,7 +515,7 @@ export class LeonardoMcpTools {
       {
         title: 'Create page',
         description:
-          'Creates a page. Markdown frontmatter is applied to properties. Agents must pass reason and provenance. Creating a hub requires requested_by and request. Only Hub may omit isPartOf.',
+          'Creates a page. Markdown frontmatter is applied to properties. The frontmatter must include an id; a page with no id is refused. Agents must pass reason and provenance. Creating a hub requires requested_by and request. Only Hub may omit isPartOf.',
         inputSchema: z.object({
           spaceId: z.string().uuid(),
           title: z.string().min(1).max(500),
@@ -519,6 +534,13 @@ export class LeonardoMcpTools {
           await this.assertAgentWrite(caller, args.reason, args.provenance);
           let content = args.markdown;
           let parentPageId = args.parentPageId;
+          if (!content) {
+            throw leonardoBadRequest(
+              LeonardoErrorCode.EMPTY_PROPERTIES,
+              'A page needs an id',
+              { key: 'id' },
+            );
+          }
           if (content) {
             const prepared = await this.pageWrite.prepareMarkdownWrite(
               user,

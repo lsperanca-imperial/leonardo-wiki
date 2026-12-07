@@ -1,0 +1,33 @@
+# From batch-data-delivery.md. Not applied yet.
+# megazord and sql-database parents below follow the page's tree line.
+# The accepted roots put both under hub:data-development. Held for the human.
+source: deploy/reingest/out/review/batch-data-delivery.md
+parents:
+  project:ceo-letters: hub:data-delivery
+  project:data-architecture: hub:data-delivery
+  project:data-sharing: hub:data-delivery
+  project:industry-report: hub:data-lab
+  project:irp-2026: hub:data-delivery
+  project:kpi-extraction: hub:data-delivery
+  project:megazord: hub:data-delivery
+  project:sql-database: hub:data-delivery
+  service:data-requests: hub:data-delivery
+  service:davinci: hub:data-delivery
+  service:dynamic-dashboard: hub:data-platforms
+  service:help-desk: hub:data-delivery
+  service:tbl-platform: hub:platforms-and-infrastructure
+classes:
+  project:data-architecture: Reference
+  project:sql-database: Service
+  service:davinci: Project
+  service:help-desk: Project
+drops: []
+merges: {}
+doubts:
+  - "project:megazord and project:sql-database: reviewer followed tree:data-delivery. Accepted roots put Megazord and the relational database under Data Development."
+  - "project:sql-database reclassed Service because it is the live host. Opening line also calls it a development item."
+  - "service:davinci reclassed Project (finite Gen2 remainder). Could stay Service if inference is standing infrastructure."
+  - "project:data-architecture reclassed Reference. Lake decisions hang under it; a Reference may not be the right parent."
+  - "project:industry-report parent hub:data-lab (labs-discovery). Space: General or Data Lab?"
+  - "project:ceo-letters is thin and blocks irp-2026. Fold into IRP until 28 Aug 2026?"
+  - "service:help-desk is Not Started. Keep as an outcome page or drop until work starts?"

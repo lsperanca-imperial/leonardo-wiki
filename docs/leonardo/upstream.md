@@ -14,3 +14,5 @@ Do this once a week, on a branch, and only fast-forward `leonardo` after the rev
 8. After that agreement: `git checkout leonardo && git merge --ff-only wp/upstream-YYYY-MM-DD`
 
 The fetched `lt4/main` reviewed on 2 December 2026 was eight commits (v1.14.0). That review is not a standing permission to merge a later fetch.
+
+On 3 December 2026 `lt4/main` was fetched again (nine commits, through LT4-Docs client 0.3.3). The new server diff has no `eval`, no shell, and no live network call. The ACL leak suite passed (2 tests). Llohann asked to catch up before the next full ingest, so `wp/upstream-2026-12-03` was fast-forwarded onto `leonardo`. A later fetch still needs its own review.

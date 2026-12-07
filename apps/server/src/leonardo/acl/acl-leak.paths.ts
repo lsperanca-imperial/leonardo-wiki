@@ -5,7 +5,7 @@
 export const ACL_LEAK_PATHS = [
   { id: 'search', surface: 'POST /search', notes: 'tsvector searchPage' },
   { id: 'sidebar-pages', surface: 'POST /pages/sidebar-pages', notes: 'tree' },
-  { id: 'list_pages_mcp', surface: 'MCP list_pages', notes: 'agent tree' },
+  { id: 'find_mcp', surface: 'MCP find', notes: 'agent tree' },
   { id: 'search_pages_mcp', surface: 'MCP search_pages', notes: 'agent search' },
   { id: 'get_page_mcp', surface: 'MCP get_page', notes: 'agent read' },
   { id: 'get_properties', surface: 'POST /leonardo/properties/get', notes: 'properties' },

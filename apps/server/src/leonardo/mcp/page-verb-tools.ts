@@ -185,20 +185,6 @@ export function registerPageVerbs(
   );
 
   server.registerTool(
-    'get_children',
-    {
-      title: 'Child pages',
-      description: 'Lists the sidebar children of a page.',
-      inputSchema: z.object({ pageId }),
-      annotations: { readOnlyHint: true },
-    },
-    async ({ pageId: id }) =>
-      run(() =>
-        pages().getSidebarPages({ pageId: id } as any, limit as any, user),
-      ),
-  );
-
-  server.registerTool(
     'get_page_access',
     {
       title: 'Page access',
@@ -372,7 +358,7 @@ export function registerPageVerbs(
     {
       title: 'Move a page in the tree',
       description:
-        'Sets the parent and the fractional-index position. Copy position from a sibling returned by get_children.',
+        'Sets the parent and the fractional-index position. Copy position from a sibling returned by find.',
       inputSchema: z.object({
         pageId,
         parentPageId: z.string().min(1).max(64).nullable().optional(),

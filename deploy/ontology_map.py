@@ -103,10 +103,34 @@ SERVICE_IDS = {
     "tbl-platform",
     "cybersecurity",
     "data-requests",
+    "data-sharing",
+    "leonardo-datasets",
     "leonardo-nodes",
 }
 # Strategy 2030 and research collaborations are Projects under hub:strategy.
 PROGRAMME_IDS: set[str] = set()
+# One page per subject. A bare stem, or a leftover hub: id, resolves to that page.
+CANONICAL_STEM = {
+    "caddy": "service:caddy",
+    "cybersecurity": "service:cybersecurity",
+    "tbl-platform": "service:tbl-platform",
+    "data-sharing": "service:data-sharing",
+    "leonardo-datasets": "service:leonardo-datasets",
+    "2026-12-01-leonardo-datasets": "service:leonardo-datasets",
+    "strategy-2030": "project:strategy-2030",
+    "research-collaborations": "project:research-collaborations",
+    "industry-report": "project:industry-report",
+}
+# A page with no isPartOf but a tree: field hangs on that tree's hub.
+# The hub page is created first; the depth walk then places its children.
+TREE_HUB = {
+    "data-delivery": "hub:data-delivery",
+    "development": "hub:data-development",
+    "ai-automation": "hub:ai-automation",
+    "labs-discovery": "hub:labs",
+    "both": "hub:data-lab",
+}
+ROOT_HUBS = {"hub:data-lab", "hub:leonardo-centre"}
 
 KNOWN_ID_PREFIXES = set(ID_PREFIX.values()) | {
     "determination",
@@ -596,11 +620,39 @@ def map_frontmatter(
             hit = id_resolver(s)
             if hit:
                 return hit
+        if s in CANONICAL_STEM:
+            return CANONICAL_STEM[s]
         if ":" in s:
+            prefix, tail = s.split(":", 1)
+            if prefix == "hub" and tail in CANONICAL_STEM:
+                return CANONICAL_STEM[tail]
             return s  # explicit id the resolver does not know: keep as written
         return sectio_id("hub", s)
 
-    fid = str(fm.get("id") or stem)
+    # Id is the stable key. Prefer an explicit id; else source_id (hub-scoped when
+    # the same source is filed under several hubs); else the file stem.
+    fid = str(fm.get("id") or "").strip()
+    if not fid:
+        source_id = str(fm.get("source_id") or "").strip()
+        hub_raw = str(fm.get("hub") or fm.get("parent") or "").strip()
+        hub_tail = hub_raw.split(":", 1)[-1].strip() if hub_raw else ""
+        base = source_id or stem
+        if not base:
+            out.props["id"] = ""
+            out.props["type"] = typ
+            return out
+        # Same source_id/stem is often filed under several hubs — keep notes distinct.
+        fid = f"{base}--{hub_tail}" if hub_tail else base
+        from_what = (
+            "source_id+hub"
+            if source_id and hub_tail
+            else "source_id"
+            if source_id
+            else "stem+hub"
+            if hub_tail
+            else "stem"
+        )
+        out.reports.append(f"id derived from {from_what}: {fid}")
     if ":" in fid and fid.split(":", 1)[0] in KNOWN_ID_PREFIXES:
         fid = fid.split(":", 1)[1]  # already-prefixed id (v3/v4 pages)
     if t == "skill":
@@ -611,6 +663,10 @@ def map_frontmatter(
     else:
         out.props["id"] = v4_id(typ, fid)
         out.props["type"] = typ
+    if typ == "Person":
+        email = str(fm.get("email") or "").strip()
+        if email:
+            out.props["email"] = email
     if fm.get("title"):
         out.props["title"] = str(fm["title"])
 
@@ -635,6 +691,13 @@ def map_frontmatter(
             out.props["isPartOf"] = resolve(h)
         else:
             about.append(resolve(h))
+    if "isPartOf" not in out.props:
+        target = TREE_HUB.get(str(fm.get("tree") or "").strip())
+        sid = str(out.props.get("id") or "")
+        if target and target != sid:
+            out.props["isPartOf"] = target
+        elif out.props.get("type") == "Hub" and sid not in ROOT_HUBS:
+            out.props["isPartOf"] = "hub:data-lab"
 
     for dep in as_list(fm.get("depends_on")):
         about.append(resolve(dep))
@@ -706,16 +769,31 @@ def map_frontmatter(
     elif status and status not in ("In Progress", "active", "Not Started", "Planning"):
         out.body_sections.append(f"Status (legacy): {status}")
 
-    # -- supersession
+    # -- supersession (readonly on the writer; never emit as a property edit)
     if fm.get("supersedes"):
         val = fm["supersedes"]
-        if isinstance(val, list):
-            out.props["supersedes"] = [resolve(str(x)) for x in val]
-        elif val:
-            out.props["supersedes"] = resolve(str(val))
-    for key in ("superseded_by", "promoted_to"):
+        targets = (
+            [resolve(str(x)) for x in val]
+            if isinstance(val, list)
+            else [resolve(str(val))]
+            if val
+            else []
+        )
+        if targets:
+            out.reports.append(
+                "supersedes not written (use supersede tool): " + ", ".join(targets)
+            )
+            out.body_sections.append(
+                "Supersedes (apply via supersede, not properties): "
+                + ", ".join(targets)
+            )
+    for key in ("superseded_by", "promoted_to", "supersededBy"):
         if fm.get(key):
-            out.props["supersededBy"] = resolve(str(fm[key]))
+            target = resolve(str(fm[key]))
+            out.reports.append(f"{key} not written (use supersede tool): {target}")
+            out.body_sections.append(
+                f"Superseded by (apply via supersede, not properties): {target}"
+            )
 
     owner, orep = map_owner(fm.get("owner") or fm.get("decided_by"))
     out.reports.extend(orep)

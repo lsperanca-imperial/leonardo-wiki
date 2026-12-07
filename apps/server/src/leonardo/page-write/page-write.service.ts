@@ -68,6 +68,14 @@ export class PageWriteService {
 
     if (Object.keys(fromFm).length === 0) {
       // No frontmatter in the write → do not touch properties (leave stored as-is).
+      // A page that has no id yet cannot be written this way.
+      if (!storedId(opts?.existing?.id)) {
+        throw leonardoBadRequest(
+          LeonardoErrorCode.EMPTY_PROPERTIES,
+          'A page needs an id',
+          { key: 'id' },
+        );
+      }
       return {
         body: markdown,
         properties: {},
@@ -162,6 +170,14 @@ export class PageWriteService {
           }
         }
       }
+    }
+
+    if (!storedId(validated.id)) {
+      throw leonardoBadRequest(
+        LeonardoErrorCode.EMPTY_PROPERTIES,
+        'A page needs an id',
+        { key: 'id' },
+      );
     }
 
     const type = String(validated.type ?? 'Reference');
@@ -311,6 +327,10 @@ export class PageWriteService {
   asAgent(_user: User) {
     return true;
   }
+}
+
+function storedId(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 function asStringList(value: unknown): string[] {

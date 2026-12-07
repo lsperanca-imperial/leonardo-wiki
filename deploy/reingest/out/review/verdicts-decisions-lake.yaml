@@ -1,0 +1,39 @@
+# From batch-decisions-lake.md.
+# Keeps that exist are parented (rfyear 18 Nov → hub:dataset-release;
+# parallel-linode → hub:dataset-release-slice; the other four already sat
+# on data-architecture, new-collections, and megazord).
+# Merges and drops are not applied. Copy sentences_only_on_the_dropped_page first.
+source: deploy/reingest/out/review/batch-decisions-lake.md
+parents:
+  decision:2026-09-23-marek-lake-handover: project:data-architecture
+  decision:2026-10-12-schemas-and-collection-manifests-sot: project:data-architecture
+  decision:2026-10-13-collection-status-and-priority: reference:new-collections
+  decision:identity-off-intake-2026-08-13: project:megazord
+  decision:parallel-linode-flat-shard-parquet-2026-09-04: project:dataset-release-slice
+  decision:rfyear-specified-or-jan-may-t-minus-1-2026-11-18: hub:dataset-release
+merges:
+  decision:2026-10-12-collection-registry-discontinued: decision:2026-10-12-schemas-and-collection-manifests-sot
+  decision:rfyear-period-end-month-le-6-2026-10-28: decision:rfyear-specified-or-jan-may-t-minus-1-2026-11-18
+drops:
+  - decision:2026-10-12-davinci-metadata-sources-protocol
+  - decision:catastrophe-recovery-2026-08-13
+  - decision:codebase-rescan-2026-08-13
+  - decision:data-architecture-2026-08-13
+  - decision:data-deliveries-monday-2026-08-17
+  - decision:dataset-release-ontology
+  - decision:json-to-parquet-dropped-2026-08-13
+  - decision:lake-object-model-2026-09-29
+  - decision:lc-consolidation-tree-2026-08-17
+  - decision:lc-ingest-name-2026-08-13
+  - decision:llohann-duties-release-split-2026-11-05
+  - decision:text-pipeline-dropped-2026-08-13
+sentences_only_on_the_dropped_page:
+  - "davinci metadata protocol: company_identifiers unused is not in lake_stages.md"
+  - "codebase rescan: census of 30 repos and 26 skills, and the unfinished create-missing-skills line"
+  - "dataset-release ontology: unexecuted manifest leonardo-llm-deployment/scripts/inference/embed_dataset_20260813.json"
+  - "duties split: hub owner fields may still say Llohann until an owner sync"
+  - "text-pipeline drop: do not delete Monday 1993321006 and the unrelated post-release items"
+doubts:
+  - "identity-off-intake says Megazord and LID stay on data-delivery. Accepted roots put Megazord under data-development."
+  - "rfyear code lives in project:megazord, whose hub is the same unsettled clash."
+  - "Almost every kept lake decision has no Event and no external reference."

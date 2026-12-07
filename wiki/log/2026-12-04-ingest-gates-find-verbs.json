@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-04-ingest-gates-find-verbs",
+  "date": "2026-12-04",
+  "hub": "leonardo-wiki",
+  "summary": "Commit overnight ingest/ontology gates, find MCP verb, and page-write refinements that enabled wipe+reingest and cutoff.",
+  "notes": [
+    "ontology_map id derive, default_owner, emit strips supersede edges.",
+    "ingest-federated-wiki wipe/only/parent placement; find-pages tree walk.",
+    "parity verbs + mcp docs updated.",
+    "Chat 4bdcc786-8dbf-4b6d-a32e-4def6852be0a."
+  ],
+  "paths": [
+    "deploy/ingest-federated-wiki.py",
+    "deploy/ontology_map.py",
+    "apps/server/src/leonardo/tree/find-pages.ts",
+    "apps/server/src/leonardo/parity/verbs.ts",
+    "docs/leonardo/mcp.md"
+  ]
+}

@@ -90,7 +90,16 @@ roots:
   - hub-data-platforms
   - hub-caddy
 overrides:
-  parents: {}
-  classes: {}
-  merges: {}
+  parents:
+    data-platforms: hub:services-and-infrastructure
+    leonardo-datasets: hub:services-and-infrastructure
+    2026-12-01-leonardo-datasets: hub:services-and-infrastructure
+    data-sharing: hub:data-delivery
+    irp-2026: hub:data-development
+  classes:
+    data-sharing: Service
+    leonardo-datasets: Service
+    2026-12-01-leonardo-datasets: Service
+  merges:
+    2026-12-01-leonardo-datasets: leonardo-datasets
   drops: []

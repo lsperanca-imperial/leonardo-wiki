@@ -1,0 +1,34 @@
+# Superseded by batch-events-programmes.md (the file review). Not applied.
+source: deploy/reingest/out/review/batch-events-programmes.md
+parents:
+  programme:business-impact-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:chemical-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:country-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:fashion-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:impact-finance-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:leadership-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:research-collaborations: {class: Programme, space: general, parent: hub:data-lab}
+  programme:social-impact-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:systems-lab: {class: Programme, space: general, parent: hub:data-lab}
+  programme:strategy-2030: {class: Project, space: general, parent: hub:data-lab}
+  event:2026-08-26-friendly-point-ju: {class: Event, parent: project:kpi-extraction}
+  event:mail-nina-irp-kpi: {class: Event, parent: project:kpi-extraction}
+  event:mail-kevin-data-infrastructure-framework-2026-11-19: {class: Event, space: general, parent: hub:data-lab}
+  event:sr-20260827-coverage-analysis: {class: Reference, parent: hub:dataset-release}
+  event:data-meeting-2026-11-05: {class: Event, space: general, parent: hub:data-lab}
+  event:meeting-spin-out-2026-11-10: {class: Event, parent: hub:dataset-release}
+  event:mail-data-infra-new-collections-2026-10-08: {class: Event, parent: hub:dataset-release}
+  event:mail-sr-com-deliveries-2025-2026: {class: Event, parent: hub:dataset-release}
+  event:ai-integration-brainstorming-2026-10-23: {class: Event, parent: hub:ai-automation}
+  event:ai-integration-plan-proposal-2026-10: {class: Reference, parent: hub:ai-automation}
+  event:ai-integration-plan-proposal-2026-11: {class: Reference, parent: hub:ai-automation}
+  event:data-meeting-2026-10-22: {class: Event, parent: hub:dataset-release}
+  event:data-meeting-2026-11-19: {class: Event, parent: hub:dataset-release}
+drops:
+  - event:log
+  - event:mail-audition-web-platform
+doubts:
+  - "Ju's friendly-point note and Nina's mail hang on kpi-extraction. That page says track the students on irp-2026."
+  - "The 10 Nov spin-out meeting and the 22 Oct and 19 Nov data meetings hang on dataset-release. Each also has a half that is not release."
+  - "October and November AI decks stay two References. November supersedes the October action framing."
+  - "strategy-2030 as a Project under hub:data-lab is a hanger. The labs-discovery tree draws it above the labs."

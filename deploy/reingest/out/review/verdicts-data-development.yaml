@@ -1,0 +1,28 @@
+# From batch-data-development.md. Not applied yet.
+source: deploy/reingest/out/review/batch-data-development.md
+parents:
+  project:company-matching: hub:data-development
+  project:catastrophe-recovery: hub:data-delivery
+  project:transferability: hub:data-delivery
+  reference:lid: project:sql-database
+classes:
+  hub:lc-consolidation: Project
+drops:
+  - project:audit
+  - project:optimal-portfolio
+  - project:leonardo-davinci-consolidation
+merges:
+  project:gvkey-matching: project:company-matching
+  project:name-matching: project:company-matching
+  project:bleeding-edge-experiments: hub:lc-consolidation
+  project:dataset-augmentation-pipeline: hub:lc-consolidation
+  project:predicted-company-name-pipeline: hub:lc-consolidation
+  project:simone-pipeline: hub:lc-consolidation
+  reference:retired-lake-consolidation: hub:lc-consolidation
+  reference:lc-ingest: hub:dataset-release
+  service:leonardo-utils: service:leonardo-data
+doubts:
+  - "hub:lc-consolidation reclassed Project once the five pipeline pages are sections. Keep Hub if those pipelines stay pages."
+  - "project:catastrophe-recovery and project:transferability moved to hub:data-delivery because the pages file themselves there. Repo score had put them on data development."
+  - "project:dataset-augmentation-pipeline and reference:retired-lake-consolidation are linked from dataset-release-slice; merging them into lc-consolidation needs those links updated."
+  - "service:leonardo-utils merge requires the resume-on-leonardo-data alias to land on service:leonardo-data."

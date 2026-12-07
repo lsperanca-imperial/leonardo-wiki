@@ -24,6 +24,7 @@ from pathlib import Path
 import requests
 import yaml
 from ontology_map import (
+    OWNER_REQUIRED,
     choose_sidebar_parent,
     ingest_gate,
     is_section_folder,
@@ -208,6 +209,7 @@ def write_page(
     space_id: str,
     page_id: str | None,
     parent_page_id: str | None,
+    create_extra: dict | None = None,
 ) -> str:
     """Create or replace one page through the gated MCP tools. Returns page id."""
     if page_id:
@@ -232,6 +234,8 @@ def write_page(
     }
     if parent_page_id:
         args["parentPageId"] = parent_page_id
+    if create_extra:
+        args.update(create_extra)
     result = mcp.call("create_page", args)
     created = (result.get("structuredContent") or {}).get("pageId")
     if not created:
@@ -239,8 +243,20 @@ def write_page(
     return str(created)
 
 
+def _organization() -> dict:
+    path = Path(__file__).resolve().parent / "organization.yaml"
+    if not path.is_file():
+        return {}
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
 def load_docs() -> list[Doc]:
     docs: list[Doc] = []
+    default_owner = str(_organization().get("default_owner") or "person:llohann")
     for wiki in sorted(CODEBASE.glob("leonardo-*/wiki")):
         repo = wiki.parent.name
         for path in sorted(wiki.rglob("*.md")):
@@ -267,15 +283,24 @@ def load_docs() -> list[Doc]:
                 source_path=f"{repo}/wiki/{rel.as_posix()}",
                 rel_path=f"wiki/{rel.as_posix()}",
             )
+            props = mapped.props
+            reports = list(mapped.reports)
+            if (
+                not mapped.skip
+                and str(props.get("type") or "") in OWNER_REQUIRED
+                and not str(props.get("owner") or "").strip()
+            ):
+                props["owner"] = default_owner
+                reports.append(f"owner defaulted: {default_owner}")
             docs.append(
                 Doc(
                     repo,
                     rel,
                     title,
                     body,
-                    mapped.props,
+                    props,
                     mapped.body_sections,
-                    mapped.reports,
+                    reports,
                     mapped.skip,
                 )
             )
@@ -294,6 +319,9 @@ def emit_markdown(doc: Doc) -> str:
     # Sectio requires title in frontmatter; Docmost title alone is not enough.
     if not props.get("title"):
         props["title"] = doc.title
+    # Writer gate: supersede edges are a tool, not a property edit.
+    props.pop("supersedes", None)
+    props.pop("supersededBy", None)
     lines = ["---"]
     for k, v in props.items():
         if isinstance(v, list):
@@ -304,6 +332,21 @@ def emit_markdown(doc: Doc) -> str:
             lines.append(f"{k}: {yaml_scalar(v)}")
     lines.append("---")
     lines.append("")
+    sid = str(props.get("id") or "")
+    if sid.startswith("skill:"):
+        refs = props.get("externalRefs") or []
+        url = next((str(item) for item in refs if str(item).startswith("https://")), "")
+        title = str(props.get("title") or doc.title)
+        pointer = (
+            f"The skill text is in the repo: {url}"
+            if url
+            else ("The skill text is in the repo named by externalRefs.")
+        )
+        lines.append(f"# {title}")
+        lines.append("")
+        lines.append(pointer)
+        lines.append("")
+        return "\n".join(lines)
     for section in doc.body_sections:
         lines.append(section)
         lines.append("")
@@ -360,6 +403,35 @@ def _db(sql: str) -> str:
         ],
         text=True,
     ).strip()
+
+
+def load_sectio_index_all() -> dict[str, tuple[str, str]]:
+    """Map properties.id → (page_id, slug_id) across every space."""
+    rows = _db(
+        "SELECT properties->>'id', id::text, slug_id "
+        "FROM pages WHERE deleted_at IS NULL AND properties ? 'id';"
+    )
+    out: dict[str, tuple[str, str]] = {}
+    for line in rows.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0]:
+            out[parts[0]] = (parts[1], parts[2])
+    return out
+
+
+def page_anywhere(
+    sectio_id: str, index: dict[str, tuple[str, str]]
+) -> tuple[str, str] | None:
+    """Find a live page by Sectio id, or by a unique id tail."""
+    if sectio_id in index:
+        return index[sectio_id]
+    tail = sectio_id.split(":", 1)[-1]
+    hits = [pair for sid, pair in index.items() if sid.split(":", 1)[-1] == tail]
+    if len(hits) == 1:
+        return hits[0]
+    return None
 
 
 def load_sectio_index(space_id: str) -> dict[str, tuple[str, str]]:
@@ -449,6 +521,66 @@ def move_page(dm: Docmost, page_id: str, parent_id: str, move_n: list[int]) -> N
             "position": f"b2{move_n[0]:04d}",
         },
     )
+
+
+# Leftover hub: pages for a subject that already has a service or project page.
+KEEP_INSTEAD_OF_HUB = {
+    "caddy": "service:caddy",
+    "cybersecurity": "service:cybersecurity",
+    "tbl-platform": "service:tbl-platform",
+    "strategy-2030": "project:strategy-2030",
+    "research-collaborations": "project:research-collaborations",
+    "industry-report": "project:industry-report",
+}
+
+
+def collapse_duplicate_hubs(dm: Docmost) -> dict:
+    """Move children off a leftover hub onto the service or project, then trash the hub."""
+    index = load_sectio_index_all()
+    moved: list[str] = []
+    trashed: list[str] = []
+    errors: list[str] = []
+    move_n = [0]
+    for stem, keep_sid in KEEP_INSTEAD_OF_HUB.items():
+        hub = index.get(f"hub:{stem}")
+        keep = index.get(keep_sid)
+        if not hub or not keep or hub[0] == keep[0]:
+            continue
+        hub_id, keep_id = hub[0], keep[0]
+        if not re.fullmatch(r"[0-9a-f-]{36}", hub_id) or not re.fullmatch(
+            r"[0-9a-f-]{36}", keep_id
+        ):
+            errors.append(f"hub:{stem}: bad page id")
+            continue
+        kids = _db(
+            "SELECT id::text, coalesce(properties->>'id','') FROM pages "
+            "WHERE deleted_at IS NULL AND parent_page_id = "
+            f"'{hub_id}'::uuid;"
+        )
+        for line in kids.splitlines():
+            if not line.strip():
+                continue
+            kid_id, kid_sid = line.split("\t", 1)
+            if kid_id == keep_id:
+                continue
+            try:
+                move_page(dm, kid_id, keep_id, move_n)
+                moved.append(kid_sid or kid_id)
+            except RuntimeError as exc:
+                errors.append(f"{kid_sid or kid_id}: {exc}")
+        left = _db(
+            "SELECT count(*) FROM pages WHERE deleted_at IS NULL "
+            f"AND parent_page_id = '{hub_id}'::uuid;"
+        ).strip()
+        if left == "0":
+            try:
+                dm.call("POST", "pages/delete", json={"pageId": hub_id})
+                trashed.append(f"hub:{stem}")
+            except RuntimeError as exc:
+                errors.append(f"hub:{stem}: {exc}")
+        else:
+            errors.append(f"hub:{stem} still has {left} children")
+    return {"moved": moved, "trashed": trashed, "errors": errors}
 
 
 def lift_off_section_folder(
@@ -575,7 +707,7 @@ TREE_PARENT_OF = {
     "determination:json-to-parquet-dropped-2026-08-13": "hub:dataset-release",
     "determination:text-pipeline-dropped-2026-08-13": "hub:dataset-release",
     "determination:data-deliveries-monday-2026-08-17": "hub:data-delivery",
-    "determination:tbl-detached-2026-08-13": "hub:tbl-platform",
+    "determination:tbl-detached-2026-08-13": "service:tbl-platform",
     "page:retired-lake-consolidation": "hub:lc-consolidation",
     "hub:json-to-parquet": "hub:dataset-release",
     "hub:text-pipeline": "hub:dataset-release",
@@ -586,12 +718,21 @@ TREE_PARENT_OF = {
     "hub:leonardo-core": "hub:data-development",
     "hub:leonardo-data-lake": "hub:dataset-release",
     "hub:leonardo-post-crawler-processing": "hub:dataset-release",
-    "hub:leonardo-golden-retriever": "hub:data-platforms",
-    "hub:leonardo-dashboard-backend": "hub:data-platforms",
-    "hub:leonardo-dashboard-backend-fastapi": "hub:data-platforms",
-    "hub:leonardo-visualizations": "hub:data-platforms",
+    "hub:leonardo-ceo-letters": "hub:ceo-letters",
+    "hub:leonardo-company-matching": "hub:company-matching",
+    "hub:leonardo-golden-retriever": "hub:retriever",
+    "hub:leonardo-dashboard-backend": "hub:static-dashboard",
+    "hub:leonardo-dashboard-backend-fastapi": "hub:static-dashboard",
+    "hub:leonardo-visualizations": "hub:dynamic-dashboard",
     "hub:leonardo-visualization-v1": "hub:data-platforms",
-    "page:README": "hub:caddy",
+    "hub:data-architecture": "hub:services-and-infrastructure",
+    "hub:data-platforms": "hub:services-and-infrastructure",
+    "service:leonardo-datasets": "hub:services-and-infrastructure",
+    "proposal:2026-12-01-leonardo-datasets": "hub:services-and-infrastructure",
+    "service:data-sharing": "hub:data-delivery",
+    "project:data-sharing": "hub:data-delivery",
+    "project:irp-2026": "hub:data-development",
+    "page:README": "service:caddy",
     "page:AGENTS": "hub:data-platforms",
 }
 
@@ -707,7 +848,7 @@ def place_tree(dm: Docmost, dry_run: bool) -> dict:
     }
 
 
-UNDER_DATA_PLATFORMS = ("hub:caddy", "hub:tbl-platform")
+UNDER_DATA_PLATFORMS = ("service:caddy", "service:tbl-platform")
 FLAT_DECISION_PARENT = (
     ("assimilate PLAN", "hub:leonardo-wiki"),
     ("Standing duties", "hub:dataset-release"),
@@ -931,9 +1072,7 @@ REVIEW_DIR = Path(__file__).resolve().parent / "reingest" / "out" / "review"
 # A later instruction keeps both under Data Lab platforms.
 PARENT_OVERRIDE = {
     "service:caddy": "hub:data-platforms",
-    "hub:caddy": "hub:data-platforms",
     "service:tbl-platform": "hub:data-platforms",
-    "hub:tbl-platform": "hub:data-platforms",
 }
 # Facts that exist only on a page the review merges away.
 CARRY_ONTO = {
@@ -1192,7 +1331,7 @@ def merge_left_behind(
         f"AND space_id = '{space_id}'::uuid "
         "AND title = 'TBL: Moji designed; Leonardo maintains' LIMIT 1;"
     ).strip()
-    tbl = sid_page("hub:tbl-platform")
+    tbl = sid_page("service:tbl-platform")
     if october and tbl and not dry_run:
         try:
             current = _mcp_text(mcp.call("get_page", {"pageId": october}))
@@ -1201,7 +1340,7 @@ def merge_left_behind(
                 f"id: {yaml_scalar('decision:tbl-maintenance-ours-2026-10-26')}\n"
                 f"type: {yaml_scalar('Decision')}\n"
                 f"title: {yaml_scalar('TBL: Moji designed; Leonardo maintains')}\n"
-                f"isPartOf: {yaml_scalar('hub:tbl-platform')}\n"
+                f"isPartOf: {yaml_scalar('service:tbl-platform')}\n"
                 f"owner: {yaml_scalar('person:llohann')}\n"
                 "externalRefs:\n"
                 '  - "other · user correction 2026-10-26"\n'
@@ -1222,7 +1361,7 @@ def merge_left_behind(
             )
             index["decision:tbl-maintenance-ours-2026-10-26"] = (october, "")
             container = _ensure_decisions(
-                dm, mcp, space_id, index, tbl, "hub:tbl-platform", False
+                dm, mcp, space_id, index, tbl, "service:tbl-platform", False
             )
             if container and container != october:
                 move_page(dm, october, container, [9101])
@@ -1275,11 +1414,6 @@ LOOSE_PARENTS: tuple[tuple[str, str, bool], ...] = (
         False,
     ),
     ("`collection_registry.json` discontinued as SoT", "hub:data-architecture", True),
-    (
-        "Contribution — [[data-lab]] ← [[data-meeting-2026-11-19]]",
-        "hub:data-lab",
-        False,
-    ),
     ("Day page template", "hub:ai-automation", False),
     (
         "Docs platform: evaluate WeKnora (editing + external) vs BookStack",
@@ -1400,11 +1534,32 @@ def space_by_slug(dm: Docmost, slug: str) -> tuple[str, str] | None:
     return None
 
 
+def agent_owner_tails() -> dict[str, str]:
+    """Person stem → owner stem, when markdown says ``isPartOf: person:…``.
+
+    Lian and Lisa are part of Llohann. Other people stay under the People hub.
+    """
+    owners: dict[str, str] = {}
+    for doc in load_docs():
+        if str(doc.props.get("type") or "") != "Person":
+            continue
+        part = str(doc.props.get("isPartOf") or "")
+        if not part.startswith("person:"):
+            continue
+        sid = str(doc.props.get("id") or "")
+        tail = sid.split(":")[-1]
+        owner = part.split(":")[-1]
+        if tail and owner and tail != owner:
+            owners[tail] = owner
+    return owners
+
+
 def place_people(dm: Docmost, dry_run: bool) -> dict:
     """Move every Person page into General, under a People hub.
 
-    The ingest API key is a member of Data Lab only, so this uses the admin
-    session that can open General.
+    An agent whose markdown says ``isPartOf: person:<owner>`` is then moved
+    under that person. The ingest API key is a member of Data Lab only, so
+    this uses the admin session that can open General.
     """
     dm = Docmost.admin()
     general = space_by_slug(dm, "general")
@@ -1451,28 +1606,41 @@ def place_people(dm: Docmost, dry_run: bool) -> dict:
 
     rows = _db(
         "SELECT p.id::text, coalesce(p.properties->>'id',''), p.title, "
-        "s.slug, coalesce(par.properties->>'type','') "
+        "s.slug, coalesce(p.parent_page_id::text,'') "
         "FROM pages p "
         "JOIN spaces s ON s.id = p.space_id "
-        "LEFT JOIN pages par ON par.id = p.parent_page_id AND par.deleted_at IS NULL "
         "WHERE p.deleted_at IS NULL AND p.properties->>'type' = 'Person' "
-        "ORDER BY CASE WHEN par.properties->>'type' = 'Person' THEN 0 ELSE 1 END, "
-        "p.title;"
+        "ORDER BY p.title;"
     )
-    people: list[tuple[str, str, str, str]] = []
+    people: list[tuple[str, str, str, str, str]] = []
     for line in rows.splitlines():
         parts = line.split("\t")
-        if len(parts) >= 4:
-            people.append((parts[0], parts[1], parts[2], parts[3]))
+        if len(parts) >= 5:
+            people.append((parts[0], parts[1], parts[2], parts[3], parts[4]))
+    owners = agent_owner_tails()
+    by_tail = {
+        sid.split(":")[-1]: page_id
+        for page_id, sid, _title, _slug, _parent in people
+        if sid
+    }
+    nest = [
+        f"{sid or title} → person:{owners[sid.split(':')[-1]]}"
+        for _pid, sid, title, _slug, _parent in people
+        if sid.split(":")[-1] in owners and owners[sid.split(":")[-1]] in by_tail
+    ]
     moved_space: list[str] = []
     moved_under: list[str] = []
+    moved_agents: list[str] = []
     errors: list[str] = []
     if dry_run:
         return {
             "dry_run": True,
             "hub": PEOPLE_SID,
             "create_hub": created or not hub_id,
-            "people": [f"{sid or title} ({slug})" for _pid, sid, title, slug in people],
+            "people": [
+                f"{sid or title} ({slug})" for _pid, sid, title, slug, _parent in people
+            ],
+            "agents_under_owner": nest,
             "errors": errors,
         }
     if hub_id and hub_space != general_id:
@@ -1487,8 +1655,9 @@ def place_people(dm: Docmost, dry_run: bool) -> dict:
             errors.append(f"People hub: {exc}")
             return {"errors": errors}
     move_n = [0]
-    for page_id, sid, title, slug in people:
+    for page_id, sid, title, slug, parent_id in people:
         label = sid or title
+        tail = sid.split(":")[-1] if sid else ""
         if slug != "general":
             try:
                 dm.call(
@@ -1503,9 +1672,30 @@ def place_people(dm: Docmost, dry_run: bool) -> dict:
         if not hub_id:
             errors.append(f"{label}: People hub was not created")
             continue
+        if tail in owners:
+            continue
+        if parent_id == hub_id:
+            continue
         try:
             move_page(dm, page_id, hub_id, move_n)
             moved_under.append(label)
+        except RuntimeError as exc:
+            errors.append(f"{label}: {exc}")
+    for page_id, sid, title, _slug, parent_id in people:
+        label = sid or title
+        tail = sid.split(":")[-1] if sid else ""
+        owner_tail = owners.get(tail)
+        if not owner_tail:
+            continue
+        owner_id = by_tail.get(owner_tail)
+        if not owner_id:
+            errors.append(f"{label}: owner person:{owner_tail} is missing")
+            continue
+        if parent_id == owner_id:
+            continue
+        try:
+            move_page(dm, page_id, owner_id, move_n)
+            moved_agents.append(f"{label} → person:{owner_tail}")
         except RuntimeError as exc:
             errors.append(f"{label}: {exc}")
     return {
@@ -1514,6 +1704,7 @@ def place_people(dm: Docmost, dry_run: bool) -> dict:
         "created_hub": created,
         "moved_to_general": moved_space,
         "under_people": moved_under,
+        "agents_under_owner": moved_agents,
         "errors": errors,
     }
 
@@ -1916,6 +2107,7 @@ def apply_reviews(dm: Docmost, dry_run: bool) -> dict:
 
 DATA_LAB_SID = "hub:data-lab"
 STRATEGY_SID = "hub:strategy"
+EXTENDED_SID = "hub:extended-team"
 SKILLS_SID = "hub:skills"
 STRATEGY_REQUEST = "Make new Strategy and Skills subhubs of Data Lab."
 
@@ -2077,6 +2269,8 @@ def place_data_lab(dm: Docmost, dry_run: bool) -> dict:
             continue
         md = emit_markdown(doc)
         existing = id_to_page.get(sid)
+        parent_sid = str(doc.props.get("isPartOf") or SKILLS_SID)
+        dest = id_to_page.get(parent_sid) or skills_id
         try:
             if existing:
                 write_page(
@@ -2087,7 +2281,7 @@ def place_data_lab(dm: Docmost, dry_run: bool) -> dict:
                     page_id=existing,
                     parent_page_id=None,
                 )
-                move_page(dm, existing, skills_id, move_n)
+                move_page(dm, existing, dest, move_n)
                 updated_skills += 1
             else:
                 new_id = write_page(
@@ -2096,7 +2290,7 @@ def place_data_lab(dm: Docmost, dry_run: bool) -> dict:
                     title=doc.title,
                     space_id=space_id,
                     page_id=None,
-                    parent_page_id=skills_id,
+                    parent_page_id=dest,
                 )
                 id_to_page[sid] = new_id
                 created_skills += 1
@@ -2118,9 +2312,722 @@ def place_data_lab(dm: Docmost, dry_run: bool) -> dict:
     }
 
 
+def place_extended_team(dm: Docmost, dry_run: bool) -> dict:
+    """Rename Strategy, and file Extended Team under it with Sanjali and Bharat.
+
+    Uses the caller session. That is the Lian API key. An admin login would
+    stamp the creator as Admin.
+    """
+    space_id, _slug = ensure_space(dm)
+    docs = {d.rel.as_posix(): d for d in load_docs() if not d.skip and d.repo == CORTEX}
+    needed = (
+        "projects/strategy.md",
+        "projects/extended-team.md",
+        "entities/sanjali.md",
+        "entities/bharat.md",
+    )
+    missing = [rel for rel in needed if rel not in docs]
+    if missing:
+        return {"errors": [f"missing markdown: {missing}"]}
+    index = load_sectio_index(space_id)
+    strategy = index.get(STRATEGY_SID)
+    if not strategy:
+        return {"errors": ["hub:strategy is missing"]}
+    plan = {
+        "dry_run": dry_run,
+        "rename": "Strategy and Structure",
+        "hub": EXTENDED_SID,
+        "people": ["person:sanjali", "person:bharat"],
+    }
+    if dry_run:
+        return plan
+
+    mcp = Mcp(dm.s)
+    errors: list[str] = []
+    strategy_doc = docs["projects/strategy.md"]
+    try:
+        write_page(
+            mcp,
+            markdown=emit_markdown(strategy_doc),
+            title=strategy_doc.title,
+            space_id=space_id,
+            page_id=strategy[0],
+            parent_page_id=None,
+        )
+    except RuntimeError as exc:
+        return {"errors": [f"rename Strategy: {exc}"]}
+
+    extended_doc = docs["projects/extended-team.md"]
+    extended = index.get(EXTENDED_SID)
+    move_n = [0]
+    if extended:
+        extended_id = extended[0]
+        try:
+            write_page(
+                mcp,
+                markdown=emit_markdown(extended_doc),
+                title=extended_doc.title,
+                space_id=space_id,
+                page_id=extended_id,
+                parent_page_id=None,
+            )
+            move_page(dm, extended_id, strategy[0], move_n)
+        except RuntimeError as exc:
+            errors.append(f"{EXTENDED_SID}: {exc}")
+    else:
+        try:
+            created = mcp.call(
+                "create_page",
+                {
+                    "spaceId": space_id,
+                    "title": extended_doc.title,
+                    "markdown": emit_markdown(extended_doc),
+                    "parentPageId": strategy[0],
+                    "requested_by": "l.dallagnol-speranca@imperial.ac.uk",
+                    "request": "Add an Extended Team hub below Strategy and Structure.",
+                    "reason": "ingest: Extended Team under Strategy and Structure",
+                    "provenance": PROVENANCE,
+                },
+            )
+            extended_id = str(
+                (created.get("structuredContent") or {}).get("pageId") or ""
+            )
+            if not extended_id:
+                return {
+                    "errors": [f"create Extended Team returned no pageId: {created}"]
+                }
+        except RuntimeError as exc:
+            return {"errors": [f"create Extended Team: {exc}"]}
+
+    index = load_sectio_index(space_id)
+    filed: list[str] = []
+    for rel in ("entities/sanjali.md", "entities/bharat.md"):
+        doc = docs[rel]
+        sid = str(doc.props.get("id") or "")
+        existing = index.get(sid)
+        try:
+            if existing:
+                write_page(
+                    mcp,
+                    markdown=emit_markdown(doc),
+                    title=doc.title,
+                    space_id=space_id,
+                    page_id=existing[0],
+                    parent_page_id=None,
+                )
+                move_page(dm, existing[0], extended_id, move_n)
+            else:
+                write_page(
+                    mcp,
+                    markdown=emit_markdown(doc),
+                    title=doc.title,
+                    space_id=space_id,
+                    page_id=None,
+                    parent_page_id=extended_id,
+                )
+            filed.append(sid)
+        except RuntimeError as exc:
+            errors.append(f"{sid}: {exc}")
+    return {"dry_run": False, "filed": filed, "hub": extended_id, "errors": errors}
+
+
+# Broad areas. hierarchy.py (Package 3 §5.C) files a page under the narrowest
+# Hub, Programme, Project, or Service its id or its skill card names. These
+# tails are the broad areas, so a contained key has to be more specific.
+SCOPED_UMBRELLA = frozenset(
+    {
+        "data-lab",
+        "data-delivery",
+        "data-development",
+        "ai-automation",
+        "services-and-infrastructure",
+        "skills",
+        "strategy",
+        "labs",
+        "people",
+        "leonardo-centre",
+        "research",
+        "research-projects",
+        "research-papers",
+        "research-data",
+        "grants",
+        "centre-strategy",
+        "centre-output",
+        "governance",
+        "centre-data-lab",
+        "business-for-impact",
+        "market-for-impact",
+        "digital-dataset",
+        "erc-2025",
+        "erc-2026",
+        "irps-data",
+        "publications",
+        "reports",
+        "decarbonising-plastics",
+        "leonardo-codebase",
+        "federated-wiki",
+    }
+)
+# The id does not contain the product (the old dashboard page is a Moved stub),
+# or the page is the host map and was filed on the wrong area.
+SCOPED_EXPLICIT = {
+    "hub:data-architecture": "hub:services-and-infrastructure",
+    "hub:data-platforms": "hub:services-and-infrastructure",
+    "service:leonardo-datasets": "hub:services-and-infrastructure",
+    "proposal:2026-12-01-leonardo-datasets": "hub:services-and-infrastructure",
+    "service:data-sharing": "hub:data-delivery",
+    "project:data-sharing": "hub:data-delivery",
+    "project:irp-2026": "hub:data-development",
+    "hub:leonardo-dashboard-backend": "hub:static-dashboard",
+    "hub:leonardo-dashboard-backend-fastapi": "hub:static-dashboard",
+    "hub:leonardo-visualizations": "hub:dynamic-dashboard",
+    "hub:leonardo-golden-retriever": "hub:retriever",
+    "hub:leonardo-ceo-letters": "hub:ceo-letters",
+    "hub:leonardo-company-matching": "hub:company-matching",
+}
+SKILL_REDIRECT = {
+    "hub-dashboard": "data-platforms",
+    "hub-json-to-parquet": "dataset-release",
+    "hub-text-pipeline": "dataset-release",
+}
+# Skills no project card lists, and the repo has one product.
+SKILL_REPO_HOME = {
+    "leonardo-davinci-consolidation": "lc-consolidation",
+    "leonardo-golden-retriever-taipy": "retriever",
+    "leonardo-data-lake": "dataset-release",
+    "leonardo-visualization-v1": "data-platforms",
+    "leonardo-eda": "data-requests",
+}
+
+
+def _ancestors(sid: str, parent_of: dict[str, str]) -> list[str]:
+    chain: list[str] = []
+    cur = parent_of.get(sid, "")
+    while cur and cur not in chain and len(chain) < 30:
+        chain.append(cur)
+        cur = parent_of.get(cur, "")
+    return chain
+
+
+def _scoped_pages() -> list[dict[str, str]]:
+    rows = _db(
+        "SELECT p.id::text, coalesce(p.properties->>'id',''), "
+        "replace(p.title, chr(9), ' '), coalesce(par.properties->>'id',''), s.slug "
+        "FROM pages p "
+        "JOIN spaces s ON s.id = p.space_id "
+        "LEFT JOIN pages par ON par.id = p.parent_page_id AND par.deleted_at IS NULL "
+        "WHERE p.deleted_at IS NULL;"
+    )
+    pages: list[dict[str, str]] = []
+    for line in rows.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 5:
+            continue
+        page_id, sid, title, parent_sid, space = parts
+        if not sid:
+            continue
+        pages.append(
+            {
+                "page_id": page_id,
+                "sid": sid,
+                "tail": sid.split(":", 1)[-1],
+                "title": title,
+                "parent": parent_sid,
+                "space": space,
+                "moved": title.lower().startswith("moved"),
+            }
+        )
+    return pages
+
+
+def _pick_sid(
+    tail: str, space: str, pages: list[dict[str, str]], hub_first: bool
+) -> str:
+    hits = [
+        p
+        for p in pages
+        if p["tail"] == tail
+        and p["space"] == space
+        and not p["moved"]
+        and p["sid"].split(":", 1)[0] in {"hub", "programme", "project", "service"}
+    ]
+    if not hits:
+        return ""
+    order = (
+        {"hub": 0, "service": 1, "project": 2, "programme": 3}
+        if hub_first
+        else {"service": 0, "project": 1, "programme": 2, "hub": 3}
+    )
+    hits.sort(key=lambda p: (order.get(p["sid"].split(":", 1)[0], 9), p["sid"]))
+    return hits[0]["sid"]
+
+
+def _narrow_ancestors(
+    cands: list[str], parent_of: dict[str, str], keep: set[str]
+) -> list[str]:
+    kept: list[str] = []
+    for sid in cands:
+        if sid in keep:
+            kept.append(sid)
+            continue
+        broader = any(
+            other != sid and sid in _ancestors(other, parent_of)
+            for other in cands
+            if other not in keep
+        )
+        if not broader:
+            kept.append(sid)
+    return kept
+
+
+def _skill_listings() -> dict[str, list[tuple[str, str]]]:
+    """Declared skill path → (project tail, child tail from a [[note]])."""
+    found: dict[str, list[tuple[str, str]]] = {}
+    for path in CODEBASE.glob("leonardo-*/wiki/**/*.md"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not text.startswith("---\n"):
+            continue
+        end = text.find("\n---\n", 4)
+        if end < 0:
+            continue
+        try:
+            fm = yaml.safe_load(text[4:end]) or {}
+        except yaml.YAMLError:
+            continue
+        if not isinstance(fm, dict):
+            continue
+        project = str(fm.get("id") or "")
+        if not project:
+            continue
+        rows: list[tuple[str, str]] = [
+            (str(name), "") for name in (fm.get("skills_local") or [])
+        ]
+        for row in fm.get("skills_repo") or []:
+            if not isinstance(row, dict) or not row.get("skill"):
+                continue
+            note = str(row.get("note") or "")
+            child = ""
+            match = re.search(r"\[\[([a-z0-9-]+)\]\]", note)
+            if match:
+                child = match.group(1)
+            rows.append((str(row["skill"]), child))
+        for declared, child in rows:
+            found.setdefault(declared, []).append((project, child))
+    return found
+
+
+def _skill_choice(
+    fid: str,
+    body: str,
+    listings: dict[str, list[tuple[str, str]]],
+    pages: list[dict[str, str]],
+    parent_of: dict[str, str],
+    space: str,
+) -> tuple[str, str]:
+    """Return (parent sectio id, why). An empty id means the skill stays put."""
+    repo, _, path = fid.partition("/")
+    declared = [key for key in listings if path == key or path.endswith("/" + key)]
+    best = max(declared, key=len) if declared else ""
+    tails: list[str] = []
+    if best:
+        for project, child in listings[best]:
+            tails.append(child or project)
+        tails = list(dict.fromkeys(tails))
+    hub_first = path.startswith("hub-")
+    resolved: list[str] = []
+    for tail in tails:
+        sid = _pick_sid(tail, space, pages, hub_first)
+        if sid and sid not in resolved:
+            resolved.append(sid)
+    if best and not resolved:
+        return "", "subject lives in General"
+    if (
+        repo == "leonardo-visualization-v1"
+        and resolved
+        and all(sid.endswith(":cybersecurity") for sid in resolved)
+        and "cyber" not in path
+    ):
+        host = _pick_sid("data-platforms", space, pages, True)
+        if host:
+            return host, "host skill stays on the platforms page"
+
+    def finish(sid: str, why: str) -> tuple[str, str]:
+        return sid, why
+
+    if len(resolved) == 1:
+        return finish(resolved[0], "listed on one page")
+    if len(resolved) > 1:
+        keep = (
+            {s for s in resolved if s.endswith(":data-platforms")}
+            if repo == "leonardo-visualization-v1"
+            else set()
+        )
+        pool = _narrow_ancestors(resolved, parent_of, keep)
+        if len(pool) == 1:
+            return finish(pool[0], "narrower page that also lists it")
+        if keep and len(pool) > 1:
+            named = _name_contains(path, pool)
+            if len(named) == 1:
+                return finish(named[0], "its name contains that page")
+            host = [s for s in pool if s in keep]
+            if len(host) == 1:
+                return finish(host[0], "host skill stays on the platforms page")
+        named = _name_contains(path, pool)
+        if len(named) == 1:
+            return finish(named[0], "its name contains that page")
+        mentioned = _text_names(body, named or pool)
+        if len(mentioned) == 1:
+            return finish(mentioned[0], "its text names that page")
+        under = _under_repo_hub(pool, repo, parent_of, pages)
+        if len(under) == 1:
+            return finish(under[0], "repo page sits with that product")
+        if under and len(under) < len(pool):
+            mentioned = _text_names(body, under)
+            if len(mentioned) == 1:
+                return finish(mentioned[0], "its text names that page")
+        return "", "several products list it"
+
+    if path.endswith("nda") or "-nda" in path:
+        sid = _pick_sid("data-sharing", space, pages, False)
+        if sid:
+            return finish(sid, "an NDA skill sits on data sharing")
+    if path == "company-name-match":
+        sid = _pick_sid("company-matching", space, pages, False)
+        if sid:
+            return finish(sid, "it matches company names")
+    redirect = SKILL_REDIRECT.get(path, "")
+    if redirect:
+        sid = _pick_sid(redirect, space, pages, True)
+        if sid:
+            return finish(sid, "the old hub now lives on that page")
+    if path.startswith("hub-"):
+        sid = _pick_sid(path.removeprefix("hub-"), space, pages, True)
+        if sid:
+            return finish(sid, "it dispatches that page")
+        return "", "subject lives in General"
+    if path in {"tsx-to-html"}:
+        return "", "centre-wide"
+    home = SKILL_REPO_HOME.get(repo, "")
+    if home:
+        sid = _pick_sid(home, space, pages, False)
+        if sid:
+            return finish(sid, "the repo's product")
+    return "", "centre-wide"
+
+
+def _name_contains(path: str, cands: list[str]) -> list[str]:
+    wrapped = f"-{path}-"
+    scored = [
+        (len(sid.split(":", 1)[-1]), sid)
+        for sid in cands
+        if len(sid.split(":", 1)[-1]) >= 5
+        and (
+            path.startswith(sid.split(":", 1)[-1])
+            or f"-{sid.split(':', 1)[-1]}-" in wrapped
+        )
+    ]
+    if not scored:
+        return []
+    best = max(n for n, _sid in scored)
+    return [sid for n, sid in scored if n == best]
+
+
+def _text_names(body: str, cands: list[str]) -> list[str]:
+    text = body.lower().replace("-", " ").replace("_", " ")
+    return [sid for sid in cands if sid.split(":", 1)[-1].replace("-", " ") in text]
+
+
+def _under_repo_hub(
+    cands: list[str],
+    repo: str,
+    parent_of: dict[str, str],
+    pages: list[dict[str, str]],
+) -> list[str]:
+    hub = next(
+        (p["sid"] for p in pages if p["tail"] == repo and p["sid"].startswith("hub:")),
+        "",
+    )
+    hub_parent = parent_of.get(hub, "")
+    if not hub_parent:
+        return []
+    return [
+        sid
+        for sid in cands
+        if sid == hub_parent or hub_parent in _ancestors(sid, parent_of)
+    ]
+
+
+def _key_contains(tail: str, pages: list[dict[str, str]], space: str) -> str:
+    wrapped = f"-{tail}-"
+    best_sid = ""
+    best_len = 0
+    for page in pages:
+        other = page["tail"]
+        if (
+            page["space"] != space
+            or page["moved"]
+            or other == tail
+            or other in SCOPED_UMBRELLA
+            or len(other) < 6
+            or page["sid"].split(":", 1)[0]
+            not in {"hub", "programme", "project", "service"}
+        ):
+            continue
+        if (tail.startswith(other) or f"-{other}-" in wrapped) and len(
+            other
+        ) > best_len:
+            best_sid = page["sid"]
+            best_len = len(other)
+    return best_sid
+
+
+def place_scoped(dm: Docmost, dry_run: bool) -> dict:
+    """File each page under the narrowest page it is about.
+
+    A skill leaves the Skills catalog for the service or project it serves.
+    A repo page leaves the great area for that product. Mention counts are
+    not used. A lab skill stays on Skills, because the lab page is in General
+    and isPartOf cannot cross spaces.
+    """
+    pages = _scoped_pages()
+    by_sid = {p["sid"]: p for p in pages}
+    parent_of = {p["sid"]: p["parent"] for p in pages}
+    listings = _skill_listings()
+    moves: list[dict[str, str]] = []
+    planned = dict(parent_of)
+
+    def add(page: dict[str, str], dest: str, why: str) -> None:
+        if not dest or dest == page["parent"] or dest == page["sid"]:
+            return
+        if page["sid"] in _ancestors(dest, planned):
+            return
+        if page["space"] != by_sid.get(dest, {}).get("space"):
+            return
+        moves.append(
+            {
+                "sid": page["sid"],
+                "title": page["title"],
+                "from": page["parent"],
+                "to": dest,
+                "why": why,
+            }
+        )
+        planned[page["sid"]] = dest
+
+    for sid, dest in SCOPED_EXPLICIT.items():
+        page = by_sid.get(sid)
+        if page:
+            add(page, dest, "the product, not the great area")
+
+    for page in pages:
+        if page["sid"].startswith("skill:") or page["sid"] in SCOPED_EXPLICIT:
+            continue
+        if page["parent"].startswith("reference:decisions-") or page["moved"]:
+            continue
+        dest = _key_contains(page["tail"], pages, page["space"])
+        if dest and page["parent"] in _ancestors(dest, planned):
+            add(page, dest, "its name contains that page")
+
+    kept: dict[str, int] = {}
+    for page in pages:
+        if not page["sid"].startswith("skill:"):
+            continue
+        fid = page["sid"].split(":", 1)[1]
+        body = ""
+        for path in (CODEBASE / CORTEX / "wiki" / "skills").glob("*.md"):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if f'id: "{fid}"' in text or f"id: {fid}\n" in text:
+                body = text.split("\n---\n", 1)[-1][:2000]
+                break
+        dest, why = _skill_choice(fid, body, listings, pages, planned, page["space"])
+        if dest:
+            before = len(moves)
+            add(page, dest, why)
+            if len(moves) == before:
+                kept["already there"] = kept.get("already there", 0) + 1
+        else:
+            kept[why or "centre-wide"] = kept.get(why or "centre-wide", 0) + 1
+
+    moved = 0
+    errors: list[str] = []
+    if not dry_run:
+        dm = Docmost.admin()
+        move_n = [0]
+        for move in moves:
+            page = by_sid.get(move["sid"])
+            dest = by_sid.get(move["to"])
+            if not page or not dest:
+                errors.append(f"{move['sid']}: missing page")
+                continue
+            try:
+                move_page(dm, page["page_id"], dest["page_id"], move_n)
+                moved += 1
+            except RuntimeError as exc:
+                errors.append(f"{move['sid']}: {exc}")
+    return {
+        "dry_run": dry_run,
+        "moves": moves,
+        "move_count": len(moves),
+        "moved": moved,
+        "kept": kept,
+        "errors": errors,
+    }
+
+
+# The members roster is a skill. These pages name SSH keys and stay off the wiki.
+# page:monday-account is the leftover twin; the account lives on person:llohann.
+PRIVATE_PAGE_IDS = ("reference:members", "page:members", "page:monday-account")
+
+
+HUB_CREATE = {
+    "requested_by": "l.dallagnol-speranca@imperial.ac.uk",
+    "request": "Re-ingest the federated wiki after removing the live pages.",
+}
+
+
+def trash_all_pages(dm: Docmost) -> int:
+    """Trash every live page, leaves first, so a re-ingest can rebuild the tree.
+
+    The admin session is required: the ingest key is not a member of every space.
+    """
+    del dm
+    admin = Docmost.admin()
+    trashed = 0
+    skipped: list[str] = []
+    while True:
+        rows = _db(
+            "SELECT p.id::text FROM pages p "
+            "WHERE p.deleted_at IS NULL AND NOT EXISTS ("
+            "SELECT 1 FROM pages c WHERE c.deleted_at IS NULL "
+            "AND c.parent_page_id = p.id);"
+        )
+        ids = [
+            line.strip()
+            for line in rows.splitlines()
+            if re.fullmatch(r"[0-9a-f-]{36}", line.strip())
+        ]
+        if not ids:
+            if skipped:
+                print(f"  could not trash {len(skipped)} pages")
+            return trashed
+        failed = 0
+        for page_id in ids:
+            if page_id in skipped:
+                failed += 1
+                continue
+            try:
+                admin.call("POST", "pages/delete", json={"pageId": page_id})
+            except RuntimeError as exc:
+                skipped.append(page_id)
+                failed += 1
+                print(f"  skip {page_id}: {exc}")
+                continue
+            trashed += 1
+        print(f"  trashed {trashed}", flush=True)
+        if failed == len(ids):
+            print(f"  could not trash {len(skipped)} pages")
+            return trashed
+
+
+def drop_idless_contributions(dm: Docmost) -> list[str]:
+    """Trash a Contribution page that has no Sectio id.
+
+    Ingest matches pages by id, so a title-only contribution is never updated
+    and must not stay on the wiki.
+    """
+    rows = _db(
+        "SELECT id::text, title FROM pages "
+        "WHERE deleted_at IS NULL "
+        "AND coalesce(btrim(properties->>'id'), '') = '' "
+        "AND title LIKE 'Contribution —%';"
+    )
+    trashed: list[str] = []
+    for line in rows.splitlines():
+        if "\t" not in line:
+            continue
+        page_id, title = line.split("\t", 1)
+        if not re.fullmatch(r"[0-9a-f-]{36}", page_id):
+            continue
+        dm.call("POST", "pages/delete", json={"pageId": page_id})
+        trashed.append(title)
+    return trashed
+
+
+def drop_roster_pages(dm: Docmost) -> list[str]:
+    """Trash the public roster pages and the Monday account twin."""
+    trashed: list[str] = []
+    index = load_sectio_index_all()
+    for sid in PRIVATE_PAGE_IDS:
+        hit = index.get(sid)
+        if not hit:
+            continue
+        dm.call("POST", "pages/delete", json={"pageId": hit[0]})
+        trashed.append(sid)
+    return trashed
+
+
+def drop_missing_source(dm: Docmost, dry_run: bool) -> dict:
+    """Trash a page whose ingest banner names a markdown file that is gone.
+
+    The banner is the first line Docmost stored: ``Ingest copy of <repo>/wiki/...md``.
+    A page with children is left in place.
+    """
+    rows = _db(
+        "SELECT p.id::text, p.title, "
+        "substring(p.text_content from 'Ingest copy of ([^[:space:]]+\\.md)') "
+        "FROM pages p WHERE p.deleted_at IS NULL "
+        "AND p.text_content LIKE '%Ingest copy of %';"
+    )
+    gone: list[tuple[str, str, str]] = []
+    for line in rows.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3 or not parts[2]:
+            continue
+        page_id, title, cited = parts[0], parts[1], parts[2]
+        if not re.fullmatch(r"[0-9a-f-]{36}", page_id):
+            continue
+        if (CODEBASE / cited).is_file():
+            continue
+        kids = _db(
+            "SELECT count(*) FROM pages WHERE deleted_at IS NULL "
+            f"AND parent_page_id = '{page_id}'::uuid;"
+        ).strip()
+        if kids not in {"", "0"}:
+            gone.append((page_id, f"{title}: {kids} children", cited))
+            continue
+        gone.append((page_id, title, cited))
+    trashed: list[str] = []
+    skipped: list[str] = []
+    errors: list[str] = []
+    for page_id, title, cited in gone:
+        label = f"{title} ({cited})"
+        if "children" in title:
+            skipped.append(label)
+            continue
+        if dry_run:
+            trashed.append(label)
+            continue
+        try:
+            dm.call("POST", "pages/delete", json={"pageId": page_id})
+            trashed.append(label)
+        except RuntimeError as exc:
+            errors.append(f"{title}: {exc}")
+    return {
+        "dry_run": dry_run,
+        "trashed": trashed,
+        "skipped": skipped,
+        "errors": errors,
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rewrite-only", action="store_true")
+    ap.add_argument(
+        "--wipe",
+        action="store_true",
+        help="Trash every live page, then ingest from the markdown.",
+    )
     ap.add_argument(
         "--place-parents",
         action="store_true",
@@ -2167,6 +3074,21 @@ def main() -> None:
         help="Make Data Lab a root, and file Strategy, Skills, and the skill pages.",
     )
     ap.add_argument(
+        "--place-scoped",
+        action="store_true",
+        help="Move each page under the narrowest service or project it is about.",
+    )
+    ap.add_argument(
+        "--place-extended-team",
+        action="store_true",
+        help="Rename Strategy, and file Extended Team under it with Sanjali and Bharat.",
+    )
+    ap.add_argument(
+        "--drop-missing-source",
+        action="store_true",
+        help="Trash a page whose ingest banner names a markdown file that is gone.",
+    )
+    ap.add_argument(
         "--only",
         default="",
         help="Ingest one page stem through the MCP writer gate.",
@@ -2188,6 +3110,18 @@ def main() -> None:
         return
     if args.place_data_lab:
         report = place_data_lab(dm, args.dry_run)
+        print(json.dumps(report, indent=2))
+        return
+    if args.place_scoped:
+        report = place_scoped(dm, args.dry_run)
+        print(json.dumps(report, indent=2))
+        return
+    if args.place_extended_team:
+        report = place_extended_team(dm, args.dry_run)
+        print(json.dumps(report, indent=2))
+        return
+    if args.drop_missing_source:
+        report = drop_missing_source(dm, args.dry_run)
         print(json.dumps(report, indent=2))
         return
     if args.place_labs:
@@ -2235,92 +3169,308 @@ def main() -> None:
     updated = 0
     lifted = 0
     reports: list[str] = []
+    if args.wipe:
+        print("trashing live pages")
+        print(f"trashed {trash_all_pages(dm)} pages")
     sectio_index = load_sectio_index(space_id)
     placements = load_placements(space_id)
+    anywhere = load_sectio_index_all()
+    general_updated = 0
     move_n = [0]
     print(f"existing sectio ids in space: {len(sectio_index)}")
     if args.no_folders:
         print("--no-folders is the only ingest path")
     print("section directories are not pages; parent follows isPartOf")
     mcp = Mcp(dm.s)
+    general_space = space_by_slug(dm, "general")
+    general_id = general_space[0] if general_space else ""
 
-    for d in sorted(active, key=lambda x: (x.repo != CORTEX, x.repo, x.rel.as_posix())):
-        reports.extend(f"{d.source}: {r}" for r in d.reports)
-        id_to_page = {sid: pair[0] for sid, pair in sectio_index.items()}
-        parent, waiting = choose_sidebar_parent(
-            d.props.get("isPartOf")
-            if isinstance(d.props.get("isPartOf"), str)
-            else None,
-            str(d.props.get("type") or ""),
-            id_to_page,
-        )
-        sectio_id = str(d.props.get("id") or "")
-        if (
-            str(d.props.get("type") or "") == "Person"
-            or sectio_id in (PEOPLE_SID, LABS_SID)
-            or d.props.get("isPartOf") == LABS_SID
-        ):
-            reports.append(
-                f"{d.source}: lives in General (use --place-people or --place-labs)"
-            )
-            continue
-        existing = sectio_index.get(sectio_id) if sectio_id else None
-        if waiting and not existing:
-            reports.append(
-                f"{d.source}: skipped create, parent {d.props.get('isPartOf')!r} "
-                "not in the space (use deploy/reingest/apply.py for tree-ordered upserts)"
-            )
-            continue
-        md = emit_markdown(d)
-        gate = ingest_gate(d.props)
-        if gate:
-            reports.append(f"{d.source}: refused {gate}")
-            continue
-        if existing:
-            page_id, slug_id = existing
-            try:
-                write_page(
-                    mcp,
-                    markdown=md,
-                    title=d.title,
-                    space_id=space_id,
-                    page_id=page_id,
-                    parent_page_id=parent,
-                )
-            except RuntimeError as exc:
-                reports.append(f"{d.source}: api refused {exc}")
-                continue
-            if lift_off_section_folder(
-                dm, page_id, parent, placements.get(page_id), move_n
-            ):
-                lifted += 1
-            d.page_id = page_id
-            d.slug_id = slug_id
-            updated += 1
+    def index_alias(index: dict[str, tuple[str, str]]) -> None:
+        """A child that names hub:stem finds the page written as project:stem."""
+        extra: dict[str, tuple[str, str]] = {}
+        for sid, pair in index.items():
+            hub = "hub:" + sid.split(":", 1)[-1]
+            if hub not in index and hub not in extra:
+                extra[hub] = pair
+        index.update(extra)
+
+    def live_parent_id(part: str, index: dict[str, tuple[str, str]]) -> str | None:
+        """Exact Sectio id of the live parent page (never a hub: alias)."""
+        page_uuid = None
+        if part in index:
+            page_uuid = index[part][0]
         else:
-            try:
-                new_id = write_page(
-                    mcp,
-                    markdown=md,
-                    title=d.title,
-                    space_id=space_id,
-                    page_id=None,
-                    parent_page_id=parent,
-                )
-            except RuntimeError as exc:
-                reports.append(f"{d.source}: api refused {exc}")
+            tail = part.split(":", 1)[-1]
+            hits = [sid for sid in index if sid.split(":", 1)[-1] == tail]
+            real = [sid for sid in hits if not sid.startswith("hub:")]
+            pick = real[0] if len(real) == 1 else hits[0] if len(hits) == 1 else None
+            if not pick:
+                return None
+            page_uuid = index[pick][0]
+        for sid, pair in index.items():
+            if pair[0] == page_uuid and not sid.startswith("hub:"):
+                return sid
+        for sid, pair in index.items():
+            if pair[0] == page_uuid:
+                return sid
+        return None
+
+    def doc_depth(doc: Doc, trail: set[str] | None = None) -> int:
+        sid = str(doc.props.get("id") or "")
+        trail = set() if trail is None else trail
+        if not sid or sid in trail:
+            return 0
+        part = doc.props.get("isPartOf")
+        if not isinstance(part, str) or not part.strip():
+            return 0
+        parent = by_tail.get(part.strip().split(":", 1)[-1])
+        if parent is None or parent is doc:
+            return 1
+        return doc_depth(parent, trail | {sid}) + 1
+
+    by_tail: dict[str, Doc] = {}
+    for d in active:
+        sid = str(d.props.get("id") or "")
+        if sid:
+            by_tail.setdefault(sid.split(":", 1)[-1], d)
+
+    def page_is_general(sid: str) -> bool:
+        """True when the page sits on the Leonardo Centre tree, in General.
+
+        Never the Data Lab space root or anything that hangs on it. A Centre
+        programme that shares a stem with ``hub:data-lab`` must use its own id.
+        """
+        if not sid or sid == "hub:data-lab":
+            return False
+        seen: set[str] = set()
+        cur = sid
+        while cur and cur not in seen:
+            seen.add(cur)
+            if cur == "hub:data-lab":
+                return False
+            if cur in ("hub:leonardo-centre", PEOPLE_SID, LABS_SID):
+                return True
+            doc = by_id.get(cur)
+            part = doc.props.get("isPartOf") if doc else None
+            if not isinstance(part, str) or not part.strip():
+                return cur.startswith("person:")
+            nxt = part.strip()
+            if nxt.startswith("person:"):
+                return True
+            if nxt == "hub:data-lab":
+                return False
+            if nxt not in by_id:
+                return False
+            cur = nxt
+        return False
+
+    by_id: dict[str, Doc] = {}
+    for d in active:
+        sid = str(d.props.get("id") or "")
+        if sid:
+            by_id.setdefault(sid, d)
+
+    def load_page_spaces() -> dict[str, str]:
+        out: dict[str, str] = {}
+        for line in _db(
+            "SELECT p.id::text, s.slug FROM pages p "
+            "JOIN spaces s ON s.id = p.space_id WHERE p.deleted_at IS NULL;"
+        ).splitlines():
+            if "\t" in line:
+                pid, slug = line.split("\t", 1)
+                out[pid] = slug
+        return out
+
+    def reload_indexes() -> dict[str, str]:
+        nonlocal sectio_index, anywhere
+        sectio_index = load_sectio_index(space_id)
+        anywhere = load_sectio_index_all()
+        index_alias(sectio_index)
+        index_alias(anywhere)
+        return load_page_spaces()
+
+    index_alias(sectio_index)
+    index_alias(anywhere)
+    page_spaces = load_page_spaces()
+    admin = Docmost.admin()
+    queue = sorted(active, key=lambda x: (doc_depth(x), x.rel.as_posix()))
+    deferred: list[Doc] = []
+    seen: set[int] = set()
+    stuck: int | None = None
+    for _pass in range(16):
+        if _pass:
+            page_spaces = reload_indexes()
+        deferred = []
+        print(f"depth pass {_pass + 1}: {len(queue)} pages")
+        for d in queue:
+            if id(d) not in seen:
+                reports.extend(f"{d.source}: {r}" for r in d.reports)
+                seen.add(id(d))
+            gate = ingest_gate(d.props)
+            if gate:
+                reports.append(f"{d.source}: refused {gate}")
                 continue
-            d.page_id = new_id
-            d.slug_id = None
-            if sectio_id:
-                sectio_index[sectio_id] = (d.page_id, d.slug_id or "")
-            created += 1
-        by_stem.setdefault(d.stem.lower(), []).append(d)
-        done = created + updated
-        if done % 25 == 0:
-            print(
-                f"  upserted {done}/{len(active)} (created={created}, updated={updated})"
+            sectio_id = str(d.props.get("id") or "")
+            part_of = (
+                d.props.get("isPartOf")
+                if isinstance(d.props.get("isPartOf"), str)
+                else ""
             )
+            if page_is_general(sectio_id):
+                # Exact Sectio id only — never unique-tail (that once matched
+                # hub:data-lab for programme:centre-data-lab's old id).
+                found = anywhere.get(sectio_id)
+                parent_hit = anywhere.get(part_of) if part_of else None
+                if not found and part_of and not parent_hit:
+                    deferred.append(d)
+                    continue
+                try:
+                    if found:
+                        if page_spaces.get(found[0]) not in (None, "general"):
+                            try:
+                                admin.call(
+                                    "POST",
+                                    "pages/move-to-space",
+                                    json={
+                                        "pageId": found[0],
+                                        "spaceId": general_id,
+                                    },
+                                )
+                            except RuntimeError as exc:
+                                if "already in this space" not in str(exc):
+                                    raise
+                            page_spaces[found[0]] = "general"
+                        write_page(
+                            mcp,
+                            markdown=emit_markdown(d),
+                            title=d.title,
+                            space_id="",
+                            page_id=found[0],
+                            parent_page_id=None,
+                        )
+                        if parent_hit and parent_hit[0] != found[0]:
+                            move_page(admin, found[0], parent_hit[0], move_n)
+                    else:
+                        if not general_id:
+                            reports.append(f"{d.source}: General space is missing")
+                            continue
+                        new_id = write_page(
+                            mcp,
+                            markdown=emit_markdown(d),
+                            title=d.title,
+                            space_id=general_id,
+                            page_id=None,
+                            parent_page_id=parent_hit[0] if parent_hit else None,
+                            create_extra=(
+                                HUB_CREATE
+                                if str(d.props.get("type") or "") == "Hub"
+                                else None
+                            ),
+                        )
+                        anywhere[sectio_id] = (new_id, "")
+                        index_alias(anywhere)
+                except RuntimeError as exc:
+                    text = str(exc)
+                    if "UNRESOLVED_TARGET" in text or "Parent page not found" in text:
+                        deferred.append(d)
+                    else:
+                        reports.append(f"{d.source}: api refused {exc}")
+                    continue
+                general_updated += 1
+                continue
+            # Data Lab space: parent must live in this space, not General.
+            # Rewrite hub: aliases to the live project:/service: id the API knows.
+            if part_of:
+                live = live_parent_id(part_of, sectio_index)
+                if live and live != part_of:
+                    d.props["isPartOf"] = live
+                    part_of = live
+            id_to_page = {sid: pair[0] for sid, pair in sectio_index.items()}
+            parent, _waiting = choose_sidebar_parent(
+                part_of or None,
+                str(d.props.get("type") or ""),
+                id_to_page,
+            )
+            existing = sectio_index.get(sectio_id) if sectio_id else None
+            if part_of and not parent:
+                deferred.append(d)
+                continue
+            md = emit_markdown(d)
+            if existing:
+                page_id, slug_id = existing
+                try:
+                    write_page(
+                        mcp,
+                        markdown=md,
+                        title=d.title,
+                        space_id=space_id,
+                        page_id=page_id,
+                        parent_page_id=parent,
+                    )
+                except RuntimeError as exc:
+                    text = str(exc)
+                    if "UNRESOLVED_TARGET" in text or "Parent page not found" in text:
+                        deferred.append(d)
+                    else:
+                        reports.append(f"{d.source}: api refused {exc}")
+                    continue
+                if parent and page_spaces.get(page_id) == "data-lab":
+                    try:
+                        move_page(dm, page_id, parent, move_n)
+                    except RuntimeError:
+                        pass
+                if lift_off_section_folder(
+                    dm, page_id, parent, placements.get(page_id), move_n
+                ):
+                    lifted += 1
+                d.page_id = page_id
+                d.slug_id = slug_id
+                updated += 1
+            else:
+                try:
+                    new_id = write_page(
+                        mcp,
+                        markdown=md,
+                        title=d.title,
+                        space_id=space_id,
+                        page_id=None,
+                        parent_page_id=parent,
+                        create_extra=(
+                            HUB_CREATE
+                            if str(d.props.get("type") or "") == "Hub"
+                            else None
+                        ),
+                    )
+                except RuntimeError as exc:
+                    text = str(exc)
+                    if "UNRESOLVED_TARGET" in text or "Parent page not found" in text:
+                        deferred.append(d)
+                    else:
+                        reports.append(f"{d.source}: api refused {exc}")
+                    continue
+                d.page_id = new_id
+                d.slug_id = None
+                if sectio_id:
+                    sectio_index[sectio_id] = (d.page_id, d.slug_id or "")
+                    index_alias(sectio_index)
+                    page_spaces[new_id] = "data-lab"
+                created += 1
+            by_stem.setdefault(d.stem.lower(), []).append(d)
+            done = created + updated
+            if done % 25 == 0:
+                print(
+                    f"  upserted {done}/{len(active)} (created={created}, updated={updated})"
+                )
+        print(f"  still waiting on a parent: {len(deferred)}")
+        if not deferred or len(deferred) == stuck:
+            break
+        stuck = len(deferred)
+        queue = sorted(deferred, key=lambda x: (doc_depth(x), x.rel.as_posix()))
+    for d in deferred:
+        reports.append(
+            f"{d.source}: skipped create, parent {d.props.get('isPartOf')!r} "
+            "not in the space"
+        )
 
     resolved = unresolved = 0
     unresolved_links: list[str] = []
@@ -2364,16 +3514,33 @@ def main() -> None:
             except RuntimeError as exc:
                 reports.append(f"{d.source}: api refused link rewrite {exc}")
 
+    collapsed = collapse_duplicate_hubs(dm)
+    for item in collapsed["errors"]:
+        reports.append(f"collapse: {item}")
+    roster_trashed = drop_roster_pages(dm)
+    idless_trashed = drop_idless_contributions(dm)
+
+    refusals = [
+        line
+        for line in reports
+        if "refused" in line or "skipped create" in line or "no live page" in line
+    ]
     report = {
         "pages_created": created,
         "pages_updated": updated,
+        "general_updated": general_updated,
         "pages_lifted_off_section_folders": lifted,
+        "collapsed_hubs": collapsed["trashed"],
+        "collapsed_moves": len(collapsed["moved"]),
+        "collapse_errors": collapsed["errors"],
+        "roster_trashed": roster_trashed,
+        "idless_trashed": idless_trashed,
         "skipped": len(skipped),
         "repos": len({d.repo for d in active}),
         "links_resolved": resolved,
         "links_unresolved": unresolved,
         "unresolved_samples": unresolved_links[:40],
-        "map_reports_sample": reports[:40],
+        "refusals": refusals,
         "space": SPACE_SLUG,
         "browse": f"https://wiki.leonardocentre.org/s/{SPACE_SLUG}",
     }

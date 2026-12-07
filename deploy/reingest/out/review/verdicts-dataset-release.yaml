@@ -1,0 +1,35 @@
+# From batch-dataset-release.md. Not applied yet.
+source: deploy/reingest/out/review/batch-dataset-release.md
+parents:
+  hub:data-lab: null
+  hub:dataset-release: hub:data-delivery
+  project:dataset-release-slice: hub:dataset-release
+  proposal:2026-11-02-frozen-universes-box-input-gaps: project:dataset-release-slice
+  proposal:2026-11-25-weknora-docs-platform: hub:ai-automation
+  proposal:2026-12-01-drop-empty-stakeholders: hub:data-development
+  reference:2026-11-17-spin-out-ownership-deck: hub:dataset-release
+  reference:llohann-standing-duties: person:llohann
+  reference:purchase-order-manifest: hub:dataset-release
+  proposal:2026-09-16-pdf-render-ppm-sha256-pymupdf: project:dataset-release-slice
+  proposal:2026-10-02-data-lake-process-registry: project:dataset-release-slice
+  proposal:2026-10-02-lake-final-runs-process-name: project:dataset-release-slice
+  reference:cloud-pipeline-start-and-processes: project:dataset-release-slice
+  reference:new-collections: project:dataset-release-slice
+  reference:pdf-sha256-speed-bench: project:dataset-release-slice
+  reference:refinitiv-20261015-v5-null-gvkey: project:dataset-release-slice
+classes:
+  proposal:2026-11-02-frozen-universes-box-input-gaps: Reference
+  proposal:2026-12-01-drop-empty-stakeholders: Decision
+  proposal:2026-10-02-lake-final-runs-process-name: Decision
+drops:
+  - project:push-and-pull-to-lake
+  - proposal:2026-10-13-marek-handoff-collection-priority-list
+  - reference:2026-11-02-collection-priorities-and-descriptions
+  - reference:2026-11-18-rfyear-again-matteo-settled
+spaces:
+  hub:data-lab: general
+doubts:
+  - "hub:dataset-release could be a Programme; kept as Hub because the page says what belongs under it."
+  - "proposal:2026-11-25-weknora-docs-platform parent hub:ai-automation vs hub:dataset-release."
+  - "proposal:2026-12-01-drop-empty-stakeholders reclassed Decision under hub:data-development; frontmatter said dataset-release."
+  - "Discarding reference:2026-11-18-rfyear-again-matteo-settled leaves the rfyear decision's source link as a mail ref."

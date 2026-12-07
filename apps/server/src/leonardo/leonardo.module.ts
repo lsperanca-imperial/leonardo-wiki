@@ -10,6 +10,7 @@ import { GlossaryService } from './ontology/glossary.service';
 import { RefResolverService } from './properties/ref-resolver.service';
 import { PageWriteService } from './page-write/page-write.service';
 import { TreeSyncService } from './tree/tree-sync.service';
+import { FindService } from './tree/find.service';
 import { LeonardoMcpTools } from './mcp/leonardo-mcp-tools';
 import { AgentService } from './agents/agent.service';
 import { AgentController } from './agents/agent.controller';
@@ -52,6 +53,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     RefResolverService,
     PageWriteService,
     TreeSyncService,
+    FindService,
     LeonardoMcpTools,
     AgentService,
     SavedQueryService,
@@ -67,6 +69,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     RefResolverService,
     PageWriteService,
     TreeSyncService,
+    FindService,
     LeonardoMcpTools,
     AgentService,
     GlossaryService,

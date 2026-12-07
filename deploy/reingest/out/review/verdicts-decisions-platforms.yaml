@@ -1,0 +1,28 @@
+# From batch-decisions-platforms.md. Not applied yet.
+source: deploy/reingest/out/review/batch-decisions-platforms.md
+parents:
+  decision:2026-12-01-leonardo-classes-v4: service:leonardo-wiki
+  decision:data-path-scratch-2026-10-05: service:leonardo-data
+  decision:data-platforms-2026-08-13: hub:data-platforms
+  decision:docmost-lt4-sot-2026-11-30: service:leonardo-wiki
+  decision:dviz-wp-cutover-2026-09-21: service:dynamic-dashboard
+  decision:gastown-beads-sot-2026-11-28: hub:ai-automation
+  decision:gp-premium-defer-contributor-2026-11-17: service:cybersecurity
+  decision:ideas-and-day-tree-2026-08-17: hub:ai-automation
+  decision:retriever-canonical-2026-08-13: service:retriever
+  decision:tbl-maintenance-ours-2026-10-26: service:tbl-platform
+  decision:wiki-cutover-and-public-welcome-2026-11-30: service:leonardo-wiki
+  decision:wiki-day-always-log-2026-10-05: hub:ai-automation
+merges:
+  decision:2026-12-01-sectio-mondayitem: decision:2026-12-01-leonardo-classes-v4
+  decision:tbl-detached-2026-08-13: decision:tbl-maintenance-ours-2026-10-26
+identical_copies:
+  - decision:data-platforms-2026-08-13
+  - decision:retriever-canonical-2026-08-13
+doubts:
+  - "Carry the depends_on / blocks ban from the mondayItem determination onto classes v4 before dropping that page."
+  - "classes v4 isAbout event:2026-12-01-package-3, and that event page does not exist. The chat externalRef is present."
+  - "docmost-lt4 and the same-day cutover page disagree: cutover item 4 still says evaluate both platforms."
+  - "ideas-and-day-tree still describes per-day wiki/days files. The live rule is a persistent TODO board. No decision in this batch records that change."
+  - "data-platforms 13 Aug still says Retriever WordPress lookup is not live. The hub says it has been live since 2026-09-21."
+  - "Ten of these decisions have no Event and no external reference, so the writer would refuse them until one is added."

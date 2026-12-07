@@ -154,7 +154,7 @@ export default function McpSection() {
             </Tabs.Panel>
           </Tabs>
           <Text size="xs" c="dimmed">
-            {t("Available tools: list_spaces, search_pages, list_pages, get_page, create_page, update_page.")}
+            {t("Available tools: list_spaces, search_pages, find, get_page, create_page, update_page.")}
           </Text>
         </Stack>
       )}

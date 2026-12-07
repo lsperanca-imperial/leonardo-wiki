@@ -68,8 +68,7 @@ export const VERBS: VerbEntry[] = [
   tool('list_trash', page, 'pages/trash'),
   tool('get_history', page, 'pages/history'),
   tool('get_version', page, 'pages/history/info'),
-  tool('get_children', page, 'pages/sidebar-pages'),
-  tool('list_pages', page, 'pages/sidebar-pages'),
+  tool('find', page, 'pages/sidebar-pages'),
   tool('move_page_to_space', page, 'pages/move-to-space'),
   tool('duplicate_page', page, 'pages/duplicate'),
   tool('move_page', page, 'pages/move'),
@@ -187,12 +186,6 @@ export const VERBS: VerbEntry[] = [
   tool('open_conflict', conflict, 'pages/conflicts/open'),
   tool('resolve_conflict', conflict, 'pages/conflicts/resolve'),
 
-  {
-    verb: 'get_tree',
-    agent: 'get_tree',
-    exempt:
-      'get_tree is the ontology outline. The sidebar route is get_children and list_pages.',
-  },
   {
     verb: 'verify_page',
     agent: 'verify_page',

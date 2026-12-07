@@ -91,7 +91,7 @@ def test_decision():
 
 
 def test_idea_is_proposal():
-    r = _map({"type": "idea"}, "i", "leonardo-eda/wiki/ideas/i.md")
+    r = _map({"type": "idea", "id": "i"}, "i", "leonardo-eda/wiki/ideas/i.md")
     assert r.props["type"] == "Proposal"
     assert r.props["id"].startswith("proposal:")
 
@@ -151,6 +151,21 @@ def test_section_directory_is_not_a_parent():
     assert not is_section_folder("leonardo-qualtrix", "")
 
 
+def test_tree_field_sets_is_part_of():
+    r = _map(
+        {"type": "project", "id": "dataset-release", "tree": "data-delivery"},
+        "dataset-release",
+        "leonardo-internal/wiki/projects/dataset-release.md",
+    )
+    assert r.props["isPartOf"] == "hub:data-delivery"
+    root = _map(
+        {"type": "project", "id": "data-lab"},
+        "data-lab",
+        "leonardo-internal/wiki/projects/data-lab.md",
+    )
+    assert "isPartOf" not in root.props
+
+
 def test_ingest_gate_refuses_empty_and_root_non_hub():
 
     assert ingest_gate({}) == "EMPTY_PROPERTIES"
@@ -166,6 +181,51 @@ def test_ingest_gate_refuses_empty_and_root_non_hub():
         is None
     )
     assert ingest_gate({"id": "hub:data-lab", "type": "Hub"}) is None
+
+
+def test_contribution_id_derived_from_source_id_and_hub():
+    mapped = _map(
+        {
+            "type": "contribution",
+            "hub": "data-lab",
+            "source_id": "data-meeting-2026-11-19",
+        },
+        "data-meeting-2026-11-19",
+        "wiki/contributions/data-lab/data-meeting-2026-11-19.md",
+        rel_path="contributions/data-lab/data-meeting-2026-11-19.md",
+    )
+    assert mapped.props.get("id") == "event:data-meeting-2026-11-19--data-lab"
+    assert mapped.props.get("isPartOf") == "hub:data-lab"
+    assert ingest_gate(mapped.props) is None
+
+
+def test_contribution_id_falls_back_to_stem():
+    mapped = _map(
+        {"type": "contribution", "hub": "data-lab"},
+        "data-meeting-2026-11-19",
+        "wiki/contributions/data-lab/data-meeting-2026-11-19.md",
+        rel_path="contributions/data-lab/data-meeting-2026-11-19.md",
+    )
+    assert mapped.props.get("id") == "event:data-meeting-2026-11-19--data-lab"
+    assert ingest_gate(mapped.props) is None
+
+
+def test_supersedes_keys_are_not_emitted_as_properties():
+    mapped = _map(
+        {
+            "type": "decision",
+            "id": "lake-object-model-2026-09-29",
+            "hub": "data-architecture",
+            "owner": "Llohann",
+            "superseded_by": "leonardo-data-lake/schemas/lake_stages.md",
+            "supersedes": "older-decision",
+        },
+        "lake-object-model-2026-09-29",
+        "wiki/decisions/lake-object-model-2026-09-29.md",
+    )
+    assert "supersedes" not in mapped.props
+    assert "supersededBy" not in mapped.props
+    assert any("supersede" in r for r in mapped.reports)
 
 
 def test_sidebar_moves_follow_is_part_of_and_skip_cycles():
