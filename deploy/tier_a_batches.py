@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Split Box mirror tier A into subject batches for the General space.
 
-A batch is one future wiki page. The files are sources on that page.
+A batch manifest is the Box inventory, not a wiki page of paths.
+Wiki ingest (pilot: Research Reports, 2026-12-07) writes one Project:
+why the work exists, who owns it, what to cite, how the work was done,
+and one folder pointer. Scratch drafts, chatter, and live files stay in Box.
 Nothing here copies file text. NDA paths are held out and not batched.
 
 Default catalogue: /opt/leonardo-brain/ingest-v2/catalogue/catalogue.jsonl
@@ -305,10 +308,24 @@ PARENTS: dict[str, str] = {
     "annotations": "programme:centre-data-lab",
     "report-decarbonising-plastics-market-model": "project:decarbonising-plastics",
     "report-decarbonising-plastics-methodology": "project:decarbonising-plastics",
+    # Every report pack is a Project under hub:reports (not a bare hub child).
+    "report-behavioural-revolution": "project:behavioural-revolution",
+    "report-biodiversity-report": "project:biodiversity-report",
+    "report-impact-finance-report-1": "project:impact-finance-reports",
+    "report-impact-finance-report-2": "project:impact-finance-reports",
+    "report-japan-impact-report": "project:japan-impact-report",
+    # Loose root files and Other/ are scratch. Not wiki projects.
+    "report-loose": "hub:reports",
+    "report-mindset-report": "project:mindset-report",
+    "report-other": "hub:reports",
+    "report-shareholder-returns": "project:shareholder-returns",
+    "report-us-report": "project:us-report",
 }
 KIND_PARENT = {
     "project": "hub:research-projects",
     "paper": "hub:research-papers",
+    # Auto report-* without an explicit PARENTS entry still needs a project
+    # node created under hub:reports before ingest; do not hang batches on the hub.
     "report": "hub:reports",
     "publication": "hub:publications",
 }

@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-07T04:41:29+01:00",
+  "updated": "2026-12-07T12:05:00+01:00",
   "hub": "leonardo-wiki",
-  "do_next": "Scope team skill-sharing verbs on live wiki; then live isPartOf parent review. Ask before rebuild/roll.",
+  "do_next": "Apply the Research Reports durable-knowledge pilot to the rest of Tier A. Ask before ingesting.",
   "notes": [
-    "Cutoff taken. Overnight ingest/find/verb work committed.",
-    "Backup dump and Imperial SSO still open.",
-    "Running image may still lag git (rebuild/roll separate)."
+    "Image 0.1.0-leonardo.13: invite and MCP copy read workspace_options.",
+    "Research Reports pilot is live: eight projects, path-list pages trashed. Manifests stay the Box inventory.",
+    "Full Tier A ingest is not done. Monday item 2926905206 stays open."
   ]
 }

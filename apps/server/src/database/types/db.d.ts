@@ -550,6 +550,13 @@ export interface WorkspaceInvitations {
   workspaceId: string;
 }
 
+export interface WorkspaceOptions {
+  optionKey: string;
+  optionValue: Json;
+  updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
 export interface Workspaces {
   auditRetentionDays: Generated<number>;
   trashRetentionDays: Generated<number>;
@@ -1078,6 +1085,7 @@ export interface DB {
   userTokens: UserTokens;
   watchers: Watchers;
   workspaceInvitations: WorkspaceInvitations;
+  workspaceOptions: WorkspaceOptions;
   workspaces: Workspaces;
   oauthAuthorizationCodes: OauthAuthorizationCodes;
   oauthClients: OauthClients;

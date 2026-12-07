@@ -51,6 +51,16 @@ function buildService(
   const domainService = { getUrl: () => 'https://acme.example.com' };
   const auditService = { log: jest.fn() };
   const mailService = { sendToQueue: jest.fn() };
+  const workspaceOptions = {
+    getInviteEmail: jest.fn().mockResolvedValue({
+      subjectTemplate: '{invitedByName} invited you to the Leonardo Wiki',
+      paragraphs: [
+        'You have been invited to the Leonardo Wiki.',
+        'After you accept: set up an agent.',
+      ],
+      acceptPrompt: 'Please click the button below to accept this invitation.',
+    }),
+  };
   const service = new WorkspaceInvitationService(
     userRepo as any,
     {} as any,
@@ -62,6 +72,7 @@ function buildService(
     {} as any,
     {} as any,
     auditService as any,
+    workspaceOptions as any,
   );
   return { service, queries, auditService, mailService };
 }
@@ -171,6 +182,7 @@ describe('WorkspaceInvitationService expiry', () => {
     expect(update.parameters[0]).toBe('invite-token');
     expectSevenDaysAhead(update.parameters[1]);
     expect(sendInvitationMail).toHaveBeenCalledWith(
+      'ws_1',
       'inv_1',
       'ada@example.com',
       'invite-token',
@@ -194,6 +206,7 @@ describe('WorkspaceInvitationService expiry', () => {
     expect(newToken).not.toBe('invite-token');
     expectSevenDaysAhead(update.parameters[1]);
     expect(sendInvitationMail).toHaveBeenCalledWith(
+      'ws_1',
       'inv_1',
       'ada@example.com',
       newToken,
@@ -263,6 +276,7 @@ describe('WorkspaceInvitationService expiry', () => {
     await service.resendInvitation('inv_1', WORKSPACE);
 
     expect(sendInvitationMail).toHaveBeenCalledWith(
+      'ws_1',
       'inv_1',
       'ada@example.com',
       'invite-token',
@@ -293,6 +307,7 @@ describe('WorkspaceInvitationService expiry', () => {
     );
 
     expect(sendInvitationMail).toHaveBeenCalledWith(
+      'ws_1',
       'inv_1',
       'ada@example.com',
       'invite-token',
@@ -314,6 +329,7 @@ describe('WorkspaceInvitationService expiry', () => {
     const { service, mailService } = buildService();
 
     await service.sendInvitationMail(
+      'ws_1',
       'inv_1',
       'ada@example.com',
       'invite-token',

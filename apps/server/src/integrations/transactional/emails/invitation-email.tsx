@@ -8,6 +8,9 @@ interface Props {
   expiresInDays: number;
   invitedByName: string;
   message?: string | null;
+  /** Body paragraphs from workspace_options.invite_email (bound; no rebuild). */
+  paragraphs: string[];
+  acceptPrompt: string;
 }
 
 export const InvitationEmail = ({
@@ -15,26 +18,18 @@ export const InvitationEmail = ({
   expiresInDays,
   invitedByName,
   message,
+  paragraphs,
+  acceptPrompt,
 }: Props) => {
   return (
     <MailBody>
       <Section style={content}>
         <Text style={paragraph}>Hi there,</Text>
-        <Text style={paragraph}>
-          You have been invited to the Leonardo Wiki — the Centre knowledge
-          tree (Docmost LT4): hubs, programmes, projects, and people.
-        </Text>
-        <Text style={paragraph}>
-          Agent rule: find the narrowest Hub, Programme, Project, or Service
-          for the work; register that page in the repo AGENTS.md; keep lasting
-          context on that page. AGENTS.md holds the pointer; the page holds the
-          content. Writes need reason and provenance.
-        </Text>
-        <Text style={paragraph}>
-          After you accept: Home → Settings → Agents → choose a name and add an
-          agent → mint key → ask your Claude instance where to put the key. The
-          agent inherits your rights.
-        </Text>
+        {paragraphs.map((text, index) => (
+          <Text key={index} style={paragraph}>
+            {text}
+          </Text>
+        ))}
         {message && (
           <>
             {invitedByName && (
@@ -61,9 +56,7 @@ export const InvitationEmail = ({
             </Text>
           </>
         )}
-        <Text style={paragraph}>
-          Please click the button below to accept this invitation.
-        </Text>
+        <Text style={paragraph}>{acceptPrompt}</Text>
         <Text style={paragraph}>
           This link is valid for {expiresInDays} days.
         </Text>

@@ -109,7 +109,16 @@ export class McpController implements OnModuleDestroy {
       apiKey: auth.apiKey,
       authType: auth.authType ?? JwtType.API_KEY,
     };
-    const caller: McpCaller = { user: agentUser, workspace, canWrite };
+    const instructions = await this.tools.resolveInstructions(
+      workspace.id,
+      canWrite,
+    );
+    const caller: McpCaller = {
+      user: agentUser,
+      workspace,
+      canWrite,
+      instructions,
+    };
 
     const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
     const headers = new Headers();

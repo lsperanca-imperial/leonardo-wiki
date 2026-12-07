@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-07-report-pilot-and-bound-copy",
+  "date": "2026-12-07",
+  "hub": "leonardo-wiki",
+  "summary": "Invite and MCP copy read workspace_options. Research Reports is the durable-knowledge pilot for Tier A ingest.",
+  "notes": [
+    "workspace_options holds invite_email and mcp_instructions. Image 0.1.0-leonardo.13 ships the reader.",
+    "Eight Research Reports projects state why, owner, citeable file, method, and Box folder. Path-list pages were trashed.",
+    "Other/ and loose root files are not projects. Full Tier A ingest is not done.",
+    "Chat 7a4cd7e9-495a-4b6c-9028-f291b095516a."
+  ],
+  "paths": [
+    "deploy/pilot_report_pages.py",
+    "deploy/tier_a_batches.py",
+    "apps/server/src/leonardo/options/workspace-option.service.ts",
+    "apps/server/src/integrations/transactional/emails/invitation-email.tsx"
+  ]
+}

@@ -27,6 +27,9 @@ import { EndedSchedulerService } from './current/ended-scheduler.service';
 import { ConflictController } from './conflict/conflict.controller';
 import { ConflictService } from './conflict/conflict.service';
 import { PageVerificationInvalidationModule } from '../core/page/verification/page-verification-invalidation.module';
+import { CaslModule } from '../core/casl/casl.module';
+import { WorkspaceOptionService } from './options/workspace-option.service';
+import { WorkspaceOptionController } from './options/workspace-option.controller';
 
 @Module({
   imports: [
@@ -35,6 +38,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     EnvironmentModule,
     SearchModule,
     PageVerificationInvalidationModule,
+    CaslModule,
   ],
   controllers: [
     PropertyController,
@@ -44,6 +48,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     SupersedeController,
     CurrentController,
     ConflictController,
+    WorkspaceOptionController,
   ],
   providers: [
     PropertyService,
@@ -62,6 +67,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     OwnerService,
     EndedSchedulerService,
     ConflictService,
+    WorkspaceOptionService,
   ],
   exports: [
     PropertyService,
@@ -77,6 +83,7 @@ import { PageVerificationInvalidationModule } from '../core/page/verification/pa
     AmendmentService,
     SupersedeService,
     OwnerService,
+    WorkspaceOptionService,
   ],
 })
 export class LeonardoModule {}

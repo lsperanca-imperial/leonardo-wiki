@@ -52,6 +52,7 @@ import {
 import { INVITATION_EXPIRY_DAYS } from '../workspace.constants';
 import { addDays } from 'date-fns';
 import { assertPasswordPolicy } from '../../../lt4/security/password-policy';
+import { WorkspaceOptionService } from '../../../leonardo/options/workspace-option.service';
 
 @Injectable()
 export class WorkspaceInvitationService {
@@ -67,6 +68,7 @@ export class WorkspaceInvitationService {
     @InjectQueue(QueueName.BILLING_QUEUE) private billingQueue: Queue,
     private readonly environmentService: EnvironmentService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly workspaceOptions: WorkspaceOptionService,
   ) {}
 
   async getInvitations(workspaceId: string, pagination: PaginationOptions) {
@@ -225,6 +227,7 @@ export class WorkspaceInvitationService {
     if (invites) {
       invites.forEach((invitation: WorkspaceInvitation) => {
         this.sendInvitationMail(
+          workspace.id,
           invitation.id,
           invitation.email,
           invitation.token,
@@ -435,6 +438,7 @@ export class WorkspaceInvitationService {
     );
 
     await this.sendInvitationMail(
+      workspace.id,
       invitation.id,
       invitation.email,
       token,
@@ -550,6 +554,7 @@ export class WorkspaceInvitationService {
   }
 
   async sendInvitationMail(
+    workspaceId: string,
     invitationId: string,
     inviteeEmail: string,
     inviteToken: string,
@@ -563,16 +568,25 @@ export class WorkspaceInvitationService {
       hostname,
     });
 
+    const copy = await this.workspaceOptions.getInviteEmail(workspaceId);
+    const safeName = stripLinks(invitedByName).replace(/\s+/g, ' ').trim();
+    const subject = copy.subjectTemplate.replace(
+      /\{invitedByName\}/g,
+      invitedByName,
+    );
+
     const emailTemplate = InvitationEmail({
       inviteLink,
       expiresInDays: INVITATION_EXPIRY_DAYS,
-      invitedByName: stripLinks(invitedByName).replace(/\s+/g, ' ').trim(),
+      invitedByName: safeName,
       message,
+      paragraphs: copy.paragraphs,
+      acceptPrompt: copy.acceptPrompt,
     });
 
     await this.mailService.sendToQueue({
       to: inviteeEmail,
-      subject: `${invitedByName} invited you to the Leonardo Wiki`,
+      subject,
       template: emailTemplate,
     });
   }

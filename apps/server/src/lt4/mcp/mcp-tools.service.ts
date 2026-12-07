@@ -13,11 +13,18 @@ import { LeonardoMcpTools } from '../../leonardo/mcp/leonardo-mcp-tools';
 import { propertyFilterListSchema } from '../../leonardo/properties/property-filter.schema';
 import { errorFromUnknown, successText } from '../../leonardo/mcp/tool-result';
 import { LT4_MCP_VERSION } from './mcp.constants';
+import { WorkspaceOptionService } from '../../leonardo/options/workspace-option.service';
+import {
+  DEFAULT_MCP_INSTRUCTIONS_READ,
+  DEFAULT_MCP_INSTRUCTIONS_WRITE,
+} from '../../leonardo/options/workspace-option.defaults';
 
 export type McpCaller = {
   user: User;
   workspace: Workspace;
   canWrite: boolean;
+  /** Bound from workspace_options.mcp_instructions when present. */
+  instructions?: string;
 };
 
 @Injectable()
@@ -30,6 +37,7 @@ export class McpToolsService implements OnModuleInit {
   constructor(
     private readonly moduleRef: ModuleRef,
     private readonly environment: EnvironmentService,
+    private readonly workspaceOptions: WorkspaceOptionService,
   ) {}
 
   onModuleInit() {
@@ -43,25 +51,32 @@ export class McpToolsService implements OnModuleInit {
     });
   }
 
+  async resolveInstructions(
+    workspaceId: string,
+    canWrite: boolean,
+  ): Promise<string> {
+    try {
+      return await this.workspaceOptions.getMcpInstructions(
+        workspaceId,
+        canWrite,
+      );
+    } catch {
+      return canWrite
+        ? DEFAULT_MCP_INSTRUCTIONS_WRITE
+        : DEFAULT_MCP_INSTRUCTIONS_READ;
+    }
+  }
+
   /** Baut für genau eine Anfrage einen MCP-Server mit den Rechten des Aufrufers. */
   createServer(caller: McpCaller): McpServer {
+    const instructions =
+      caller.instructions?.trim() ||
+      (caller.canWrite
+        ? DEFAULT_MCP_INSTRUCTIONS_WRITE
+        : DEFAULT_MCP_INSTRUCTIONS_READ);
     const server = new McpServer(
       { name: 'lt4-docs', version: LT4_MCP_VERSION },
-      {
-        instructions:
-          'Leonardo Wiki (Docmost LT4). Pages carry Sectio frontmatter. ' +
-          'Classes and relations: get_page reference:ontology-glossary (Ontology glossary). ' +
-          'Use find to list a page and the tree under it. find is Linux find: path, shell globs, and depth (-maxdepth). ' +
-          'Use search_pages for full text, get_page to read Markdown + envelope. ' +
-          'Find the best place for the current project page — the narrowest Hub, Programme, Project, or Service it is about — and register that page in the repo AGENTS.md. ' +
-          'Use that page for inter-session context, tasks, and anything else that should survive the chat. ' +
-          'Each thing lives in one place. AGENTS.md holds the pointer. The page holds the content. ' +
-          (caller.canWrite
-            ? 'create_page, update_page, set_properties and verify_page require reason and provenance ' +
-              '({tool, host, workspace, conversationId}). Only Hub may be a root. ' +
-              'Owner must be a Person page. Task needs a Monday link in externalRefs.'
-            : 'This connection is read-only.'),
-      },
+      { instructions },
     );
     const { user, workspace } = caller;
 
