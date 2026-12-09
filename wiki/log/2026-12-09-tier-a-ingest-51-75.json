@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-09-tier-a-ingest-51-75",
+  "date": "2026-12-09",
+  "hub": "leonardo-wiki",
+  "summary": "Ingested Tier A batches 51–75 on the live General tree (Output, Papers, Projects); updated work-dir index page notes.",
+  "notes": [
+    "Batches 51–55: reference:data-other, output-summaries, output-non-academic, annotation-codebooks; hub:centre-output Hana loose note; no page for 55.",
+    "Papers 56–71: one Project per stream; merges BRQ 56+73, Cooperativeness 59+60+75, Heterarchy 62+63; LYS → reference:leadership-lys; skip CFP 58 and loose 66; Walter children Nat Sustain + npj; reference:working-papers.",
+    "Projects 72+74: project:big-initiative, project:chapter-mit-press under hub:research-projects.",
+    "index.json page notes for 51–75 at /home/leonardo.data/work/tier-a-batches/index.json (outside git).",
+    "Chat 7a4cd7e9-495a-4b6c-9028-f291b095516a. Monday 2926905206 left open (76–125 and Box pointer leaf remain).",
+    "Earlier this chat also restored/created People pages and ingested batches 1–50; this log marks the 51–75 close of the scoped ingest ask."
+  ],
+  "paths": [
+    "/home/leonardo.data/work/tier-a-batches/index.json",
+    "live:hub:research-papers",
+    "live:hub:research-projects",
+    "live:hub:centre-output",
+    "live:reference:leadership-lys"
+  ]
+}
