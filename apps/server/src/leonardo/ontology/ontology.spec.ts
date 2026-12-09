@@ -42,6 +42,7 @@ describe('ontology', () => {
         'Task',
         'Reference',
         'Proposal',
+        'Skill',
         'Decision',
         'Event',
         'Person',
@@ -61,10 +62,12 @@ describe('ontology', () => {
     expect(kindOf('Event')).toBe('log');
     expect(kindOf('Task')).toBe('log');
     expect(kindOf('Reference')).toBe('page');
+    expect(kindOf('Skill')).toBe('page');
     expect(kindOf('KnowledgeConcept')).toBe('page');
     expect(kindOf('System')).toBe('page');
     expect(canonicalType('System')).toBe('Service');
     expect(ownerRequired('Task')).toBe(true);
+    expect(ownerRequired('Skill')).toBe(true);
     expect(ownerRequired('Reference')).toBe(false);
   });
 

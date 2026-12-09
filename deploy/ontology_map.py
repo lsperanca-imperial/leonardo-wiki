@@ -34,6 +34,7 @@ CLASSES = (
     "Service",
     "Hub",
     "Proposal",
+    "Skill",
     "Reference",
 )
 CLASS_ORDER = {c: i for i, c in enumerate(CLASSES)}  # schema order: first match wins
@@ -42,7 +43,15 @@ ID_PREFIX = {c: c.lower() for c in CLASSES}
 # Classes that carry repo / skill links (a repo is a link on a page that needs it).
 LINK_HOLDERS = {"Hub", "Project", "Programme", "Service"}
 # Classes where owner is required by the writer (schema.yaml owner_required).
-OWNER_REQUIRED = {"Decision", "Task", "Project", "Programme", "Service", "Hub"}
+OWNER_REQUIRED = {
+    "Decision",
+    "Task",
+    "Project",
+    "Programme",
+    "Service",
+    "Hub",
+    "Skill",
+}
 
 # Old (pre-v4) class names accepted on input; mirrors schema.yaml `legacy_types`.
 LEGACY_TYPES = {

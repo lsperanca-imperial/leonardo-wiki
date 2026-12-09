@@ -15,6 +15,7 @@ describe('glossary', () => {
     expect(md).toContain(`id: ${ONTOLOGY_GLOSSARY_ID}`);
     expect(md).toContain('type: Reference');
     expect(md).toContain('**Hub**');
+    expect(md).toContain('**Skill**');
     expect(md).toContain('**External references**');
     expect(md).toContain('monday');
   });

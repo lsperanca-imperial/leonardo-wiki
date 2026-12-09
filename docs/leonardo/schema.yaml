@@ -86,6 +86,14 @@ types:
     id_prefix: proposal
     kind: page
     pick_when: Is it an idea or plan not yet adopted?
+  Skill:
+    label: Skill
+    id_prefix: skill
+    kind: page
+    owner_required: true
+    pick_when: >
+      Is it a repeatable team procedure written to be followed on the wiki
+      (not a git-only code skill pointer)?
   Reference:
     label: Reference
     id_prefix: reference
@@ -171,8 +179,8 @@ relations:
     target: [Person]
     note: >
       The Person who audits the page. Allowed on every class. Required on
-      Task, Hub, Programme, Project, Service and Decision. Must resolve to a
-      Person page (OWNER_NOT_PERSON). Where absent, the effective owner is
+      Task, Hub, Programme, Project, Service, Decision and Skill. Must resolve
+      to a Person page (OWNER_NOT_PERSON). Where absent, the effective owner is
       the nearest ancestor's owner.
   email:
     vocab: sectio:email

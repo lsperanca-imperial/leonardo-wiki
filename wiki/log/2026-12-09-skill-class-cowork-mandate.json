@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-09-skill-class-cowork-mandate",
+  "date": "2026-12-09",
+  "hub": "leonardo-wiki",
+  "summary": "Added Skill ontology class (owner required), rolled 0.1.0-leonardo.14, set live mcp_instructions, moved 23 repo skill pointers off hub:skills onto their repos.",
+  "notes": [
+    "Wiki-native Skill vs github-skill dual discovery via search_pages any-filter.",
+    "Decision decision:skill-class-2026-12-09; service:leonardo-internal created.",
+    "hub:skills rewritten; smoke create/trash of type Skill succeeded.",
+    "Chat 4bdcc786-8dbf-4b6d-a32e-4def6852be0a."
+  ],
+  "paths": [
+    "apps/server/src/leonardo/ontology/schema.yaml",
+    "docs/leonardo/schema.yaml",
+    "apps/server/src/leonardo/options/workspace-option.defaults.ts",
+    "deploy/VERSION"
+  ]
+}
