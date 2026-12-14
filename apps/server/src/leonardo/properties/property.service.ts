@@ -31,6 +31,7 @@ import { OwnerService } from '../current/owner.service';
 import { ConflictService } from '../conflict/conflict.service';
 import { asIdList, refuseConflictFieldEdit, sectioId } from '../conflict/conflict-rules';
 import { PageVerificationInvalidationService } from '../../core/page/verification/page-verification-invalidation.service';
+import { TreeSyncService, TreeMoveResult } from '../tree/tree-sync.service';
 import { executeTx } from '@docmost/db/utils';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -54,6 +55,7 @@ export class PropertyService {
     @Inject(AUDIT_SERVICE) private readonly audit: IAuditService,
     private readonly conflicts: ConflictService,
     private readonly verification: PageVerificationInvalidationService,
+    private readonly treeSync: TreeSyncService,
   ) {}
 
   async listDefinitions(workspaceId: string): Promise<PropertyDefinition[]> {
@@ -222,11 +224,31 @@ export class PropertyService {
     }
 
     const propertiesChanged = !isDeepStrictEqual(existing, validated);
-    await this.db
-      .updateTable('pages')
-      .set({ properties: validated as any, updatedAt: new Date(), lastUpdatedById: user.id } as any)
-      .where('id', '=', page.id)
-      .execute();
+    // Resolve/move before the properties write so a rejected isPartOf does not
+    // persist. Same transaction as the JSON update.
+    const treeMove = await executeTx(this.db, async (trx) => {
+      const move = await this.treeSync.syncParentFromIsPartOf(
+        {
+          id: page.id,
+          spaceId: page.spaceId,
+          workspaceId: page.workspaceId,
+          parentPageId: page.parentPageId ?? null,
+        },
+        existing as Record<string, unknown>,
+        validated as Record<string, unknown>,
+        trx,
+      );
+      await trx
+        .updateTable('pages')
+        .set({
+          properties: validated as any,
+          updatedAt: new Date(),
+          lastUpdatedById: user.id,
+        } as any)
+        .where('id', '=', page.id)
+        .execute();
+      return move;
+    });
 
     if (
       propertiesChanged &&
@@ -287,7 +309,12 @@ export class PropertyService {
       );
     }
 
-    return { pageId: page.id, properties: validated, definitions };
+    return {
+      pageId: page.id,
+      properties: validated,
+      definitions,
+      treeMove: treeMove as TreeMoveResult | null,
+    };
   }
 
   /** Apply frontmatter from Markdown create/update; strip it from body text. */

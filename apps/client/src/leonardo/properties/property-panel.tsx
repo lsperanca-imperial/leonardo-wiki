@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useStore } from "jotai";
 import {
   ActionIcon,
   Anchor,
@@ -21,6 +22,8 @@ import {
 } from "@/leonardo/properties/property-service";
 import { RefChip } from "@/leonardo/properties/ref-chip";
 import { kindOfClient } from "@/leonardo/properties/kind-of";
+import { applyConfirmedTreeMove } from "@/features/page/tree/hooks/apply-confirmed-tree-move";
+import { useQueryEmit } from "@/features/websocket/use-query-emit";
 
 type Props = {
   pageId: string;
@@ -44,6 +47,8 @@ const TYPE_OPTIONS = [
 
 export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
   const { t } = useTranslation();
+  const store = useStore();
+  const emit = useQueryEmit();
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([]);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [open, setOpen] = useState(false);
@@ -75,6 +80,9 @@ export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
       const data = await setPageProperties(pageId, { [key]: value }, true);
       setValues(data.properties ?? {});
       setError(null);
+      if (data.treeMove) {
+        applyConfirmedTreeMove(store.get, store.set, emit, data.treeMove);
+      }
     } catch (err: any) {
       const body = err?.response?.data;
       setError(

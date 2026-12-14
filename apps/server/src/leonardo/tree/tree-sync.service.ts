@@ -1,7 +1,10 @@
 // Keep Docmost parentPageId aligned with Sectio isPartOf (Package 3).
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
-import { KyselyDB } from '@docmost/db/types/kysely.types';
+import { generateJitteredKeyBetween } from 'fractional-indexing-jittered';
+import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
+import { PageRepo } from '@docmost/db/repos/page/page.repo';
+import { dbOrTx } from '@docmost/db/utils';
 import { sql } from 'kysely';
 import {
   LeonardoErrorCode,
@@ -22,11 +25,27 @@ export type TreeNode = {
   children: TreeNode[];
 };
 
+/** Result when an isPartOf change relocates the Docmost parent. */
+export type TreeMoveResult = {
+  pageId: string;
+  spaceId: string;
+  oldParentPageId: string | null;
+  parentPageId: string | null;
+  position: string;
+};
+
+function partOfString(props: Record<string, unknown> | null | undefined): string | null {
+  const v = props?.isPartOf;
+  if (typeof v === 'string' && v.trim()) return v.trim();
+  return null;
+}
+
 @Injectable()
 export class TreeSyncService {
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private readonly refs: RefResolverService,
+    private readonly pageRepo: PageRepo,
   ) {}
 
   /**
@@ -100,6 +119,99 @@ export class TreeSyncService {
       );
     }
     return parent.pageId;
+  }
+
+  /**
+   * After an isPartOf property write, move parentPageId to match.
+   * Call only when the stored isPartOf string changed. Does not write
+   * properties (setIsPartOfFromParent is the reverse path).
+   */
+  async syncParentFromIsPartOf(
+    page: {
+      id: string;
+      spaceId: string;
+      workspaceId: string;
+      parentPageId: string | null;
+    },
+    previous: Record<string, unknown>,
+    next: Record<string, unknown>,
+    trx?: KyselyTransaction,
+  ): Promise<TreeMoveResult | null> {
+    const prevPart = partOfString(previous);
+    const nextPart = partOfString(next);
+    if (prevPart === nextPart) return null;
+
+    const type = String(next.type ?? previous.type ?? 'Reference');
+    const pageSectioId =
+      typeof next.id === 'string'
+        ? next.id
+        : typeof previous.id === 'string'
+          ? previous.id
+          : undefined;
+
+    const resolvedParentId = await this.resolveParentPageId(
+      page.workspaceId,
+      page.spaceId,
+      type,
+      nextPart,
+      { pageSectioId },
+    );
+
+    const currentParent = page.parentPageId ?? null;
+    if (resolvedParentId === currentParent) return null;
+
+    if (resolvedParentId === page.id) {
+      throw leonardoBadRequest(
+        LeonardoErrorCode.CYCLE,
+        'A page cannot be isPartOf itself',
+        { id: pageSectioId ?? page.id },
+      );
+    }
+
+    if (resolvedParentId) {
+      const parentPage = await this.pageRepo.findById(resolvedParentId, { trx });
+      if (
+        !parentPage ||
+        parentPage.deletedAt ||
+        parentPage.spaceId !== page.spaceId
+      ) {
+        throw leonardoBadRequest(
+          LeonardoErrorCode.MISSING_PARENT,
+          'Resolved isPartOf parent is missing or in another space',
+          { parentPageId: resolvedParentId, glossary: ONTOLOGY_GLOSSARY_ID },
+        );
+      }
+      if (await this.pageRepo.isPageDescendant(page.id, parentPage.id, trx)) {
+        throw leonardoBadRequest(
+          LeonardoErrorCode.CYCLE,
+          'A page cannot be moved under its descendant',
+          { pageId: page.id, parentPageId: parentPage.id },
+        );
+      }
+    }
+
+    const position = await this.nextSiblingPosition(
+      page.spaceId,
+      resolvedParentId,
+      trx,
+    );
+
+    await this.pageRepo.updatePage(
+      {
+        parentPageId: resolvedParentId,
+        position,
+      },
+      page.id,
+      trx,
+    );
+
+    return {
+      pageId: page.id,
+      spaceId: page.spaceId,
+      oldParentPageId: currentParent,
+      parentPageId: resolvedParentId,
+      position,
+    };
   }
 
   /** After a sidebar move, set isPartOf from the new Docmost parent. */
@@ -207,6 +319,33 @@ export class TreeSyncService {
     };
 
     return (childrenOf.get(null) ?? []).map((r) => build(r, depth));
+  }
+
+  private async nextSiblingPosition(
+    spaceId: string,
+    parentPageId: string | null,
+    trx?: KyselyTransaction,
+  ): Promise<string> {
+    let query = dbOrTx(this.db, trx)
+      .selectFrom('pages')
+      .select(['position'])
+      .where('spaceId', '=', spaceId)
+      .where('deletedAt', 'is', null)
+      .orderBy('position', (ob) => ob.collate('C').desc())
+      .limit(1);
+
+    query =
+      parentPageId == null
+        ? query.where('parentPageId', 'is', null)
+        : query.where('parentPageId', '=', parentPageId);
+
+    const lastPage = await query.executeTakeFirst();
+    try {
+      if (!lastPage) return generateJitteredKeyBetween(null, null);
+      return generateJitteredKeyBetween(lastPage.position, null);
+    } catch {
+      throw new BadRequestException('Invalid move position');
+    }
   }
 
   private async suggestParents(

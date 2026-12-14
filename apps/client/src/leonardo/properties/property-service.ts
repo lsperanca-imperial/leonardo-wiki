@@ -33,6 +33,14 @@ export async function getPageProperties(pageId: string) {
   };
 }
 
+export type TreeMovePayload = {
+  pageId: string;
+  spaceId: string;
+  oldParentPageId: string | null;
+  parentPageId: string | null;
+  position: string;
+};
+
 export async function setPageProperties(
   pageId: string,
   properties: Record<string, unknown>,
@@ -47,6 +55,7 @@ export async function setPageProperties(
     pageId: string;
     properties: Record<string, unknown>;
     definitions: PropertyDefinition[];
+    treeMove?: TreeMovePayload | null;
   };
 }
 
