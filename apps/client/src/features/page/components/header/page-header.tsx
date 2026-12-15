@@ -2,7 +2,7 @@ import classes from "./page-header.module.css";
 import editorClasses from "@/features/editor/styles/editor.module.css";
 import clsx from "clsx";
 import PageHeaderMenu from "@/features/page/components/header/page-header-menu.tsx";
-import { Badge, Button, Group, Popover, Stack, Text, TextInput, Tooltip } from "@mantine/core";
+import { Badge, Button, Group, Popover, Text, TextInput, Tooltip } from "@mantine/core";
 import { Link, useParams } from "react-router-dom";
 import { IconExternalLink, IconHome, IconWorld } from "@tabler/icons-react";
 import Breadcrumb from "@/features/page/components/breadcrumbs/breadcrumb.tsx";
@@ -55,38 +55,6 @@ export default function PageHeader({ readOnly }: Props) {
     },
   });
   const openConflict = conflicts.data?.conflicts.find((item) => !item.resolvedOn);
-  const aboutId =
-    typeof page?.properties?.id === "string" ? page.properties.id : "";
-  const decisions = useQuery({
-    queryKey: ["page-decisions", aboutId],
-    enabled: !!aboutId,
-    queryFn: async () => {
-      const res = await api.post<{
-        items: {
-          id: string;
-          title: string | null;
-          slugId: string;
-          space?: { slug?: string };
-        }[];
-      }>("/pages/query", {
-        filters: [{ key: "isAbout", op: "contains", value: aboutId }],
-        kinds: ["decision"],
-        limit: 20,
-      });
-      return res.data.items ?? [];
-    },
-  });
-  const owner = useQuery({
-    queryKey: ["page-owner", page?.id],
-    enabled: !!page?.id,
-    queryFn: async () => {
-      const res = await api.post<{
-        owner: string | null;
-        ownerInheritedFrom: string | null;
-      }>("/pages/owner", { pageId: page!.id });
-      return res.data;
-    },
-  });
 
   return (
     <div className={classes.header} data-page-header="true">
@@ -101,31 +69,6 @@ export default function PageHeader({ readOnly }: Props) {
             <Badge size="sm" variant="light" style={{ flexShrink: 0 }}>
               {t("Ended")}
             </Badge>
-          )}
-
-          {aboutId && (
-            <Popover position="bottom" withArrow>
-              <Popover.Target>
-                <Button size="compact-xs" variant="light">
-                  {t("Decisions")}
-                </Button>
-              </Popover.Target>
-              <Popover.Dropdown>
-                <Stack gap="xs">
-                  {(decisions.data ?? []).map((item) => (
-                    <Link
-                      key={item.id}
-                      to={buildPageUrl(item.space?.slug ?? spaceSlug ?? "", item.slugId, item.title ?? "")}
-                    >
-                      {item.title}
-                    </Link>
-                  ))}
-                  {decisions.data && decisions.data.length === 0 && (
-                    <Text size="sm">{t("No decisions about this page.")}</Text>
-                  )}
-                </Stack>
-              </Popover.Dropdown>
-            </Popover>
           )}
 
           {openConflict && (
@@ -172,22 +115,6 @@ export default function PageHeader({ readOnly }: Props) {
                 </Button>
               </Popover.Dropdown>
             </Popover>
-          )}
-
-          {owner.data?.owner && (
-            <Tooltip
-              label={
-                owner.data.ownerInheritedFrom
-                  ? t("Inherited from") + " " + owner.data.ownerInheritedFrom
-                  : t("Owner")
-              }
-              openDelay={250}
-              withArrow
-            >
-              <Badge size="sm" variant="light" style={{ flexShrink: 0 }}>
-                {owner.data.owner}
-              </Badge>
-            </Tooltip>
           )}
 
           {isSpaceHome && (

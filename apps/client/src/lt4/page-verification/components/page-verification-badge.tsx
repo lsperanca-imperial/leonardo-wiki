@@ -1,9 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Badge to the right of the author.
+// Discrete stamp to the right of the author.
 // A click verifies an unverified page, and unverifies a verified one.
-// A human edit leaves it verified. An agent or API write clears it.
+// Same-human edits leave it verified; another person, agent, or API clears it.
 import { useState } from "react";
-import { Badge, Menu, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Menu, Tooltip } from "@mantine/core";
 import { IconRosetteDiscountCheck } from "@tabler/icons-react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -36,8 +36,17 @@ export function PageVerificationBadge({ readOnly }: { readOnly?: boolean }) {
   if (!enabled || !pageId) return null;
 
   const state = info?.verification?.state;
-  const verified = state === "verified" || state === "approved";
+  const verified =
+    state === "verified" || state === "approved" || state === "expiring";
+  const verifierName = info?.verification?.verifiedBy?.name?.trim();
   const label = verified ? "Verified" : "Unverified";
+  const tip = verified
+    ? verifierName
+      ? t("Verified by {{name}} — click to mark unverified", {
+          name: verifierName,
+        })
+      : t("Mark as unverified")
+    : t("Mark as verified");
 
   const toggle = async () => {
     if (readOnly || busy || !user) return;
@@ -68,25 +77,22 @@ export function PageVerificationBadge({ readOnly }: { readOnly?: boolean }) {
   };
 
   return (
-    <Tooltip
-      label={verified ? t("Mark as unverified") : t("Mark as verified")}
-      withArrow
-      openDelay={250}
-    >
-      <UnstyledButton
+    <Tooltip label={tip} withArrow openDelay={250}>
+      <ActionIcon
+        variant="subtle"
+        size="sm"
+        color={verified ? "teal" : "gray"}
         onClick={() => void toggle()}
         aria-label={t(label)}
         aria-disabled={readOnly || busy}
-        style={{ cursor: readOnly ? "default" : "pointer" }}
+        disabled={readOnly || busy}
+        style={{
+          cursor: readOnly ? "default" : "pointer",
+          opacity: verified ? 1 : 0.45,
+        }}
       >
-        <Badge
-          variant="light"
-          color={verified ? "green" : "gray"}
-          style={{ textTransform: "none" }}
-        >
-          {t(label)}
-        </Badge>
-      </UnstyledButton>
+        <IconRosetteDiscountCheck size={18} stroke={1.5} />
+      </ActionIcon>
     </Tooltip>
   );
 }

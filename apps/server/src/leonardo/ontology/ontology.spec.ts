@@ -119,7 +119,7 @@ describe('ontology', () => {
     expect(cardinalityMin('2..many')).toBe(2);
   });
 
-  it('seeds include Sectio keys and map owner to ref', () => {
+  it('seeds include Sectio keys and map owner to user', () => {
     const seeds = ontologyDefinitionSeeds();
     const keys = seeds.map((s) => s.key);
     expect(keys).toContain('isPartOf');
@@ -130,7 +130,7 @@ describe('ontology', () => {
     expect(keys).not.toContain('hub');
     expect(keys).not.toContain('repo');
     const owner = seeds.find((s) => s.key === 'owner');
-    expect(owner?.type).toBe('ref');
+    expect(owner?.type).toBe('user');
     expect(owner?.label).toBe('Owner');
     const refs = seeds.find((s) => s.key === 'externalRefs');
     expect(refs?.type).toBe('text[]');

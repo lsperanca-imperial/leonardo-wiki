@@ -188,7 +188,8 @@ export function registerPageVerbs(
     'get_page_access',
     {
       title: 'Page access',
-      description: 'Reads whether a page is restricted and who the owner is.',
+      description:
+        'Reads whether a page is restricted and who the owner account is.',
       inputSchema: z.object({ pageId }),
       annotations: { readOnlyHint: true },
     },

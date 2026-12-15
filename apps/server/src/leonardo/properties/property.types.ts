@@ -9,6 +9,7 @@ export const PROPERTY_TYPES = [
   'bool',
   'ref',
   'ref[]',
+  'user',
   'id',
 ] as const;
 

@@ -28,6 +28,21 @@ export function shouldInvalidateVerification(
   return !changedAt || !enteredAt || changedAt > enteredAt;
 }
 
+/**
+ * Agents/API always clear verification. A human keeps it when they are the
+ * person who verified; any other human edit clears it.
+ */
+export function shouldInvalidateForActor(
+  verification: Pick<VerificationEditState, 'verifiedById'>,
+  actorUserId: string | null,
+  alwaysInvalidate: boolean,
+): boolean {
+  if (alwaysInvalidate) return true;
+  if (!actorUserId) return true;
+  if (!verification.verifiedById) return true;
+  return verification.verifiedById !== actorUserId;
+}
+
 export function isSameTitle(
   previous: string | null | undefined,
   next: string | null | undefined,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "jotai";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ActionIcon,
   Anchor,
@@ -13,6 +14,7 @@ import {
   TextInput,
   Switch,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -24,6 +26,11 @@ import { RefChip } from "@/leonardo/properties/ref-chip";
 import { kindOfClient } from "@/leonardo/properties/kind-of";
 import { applyConfirmedTreeMove } from "@/features/page/tree/hooks/apply-confirmed-tree-move";
 import { useQueryEmit } from "@/features/websocket/use-query-emit";
+import {
+  PAGE_OWNER_KEY,
+  useOwnerCandidatesQuery,
+  usePageOwnerQuery,
+} from "@/features/page-details/queries/owner-query";
 
 type Props = {
   pageId: string;
@@ -35,6 +42,7 @@ export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
   const { t } = useTranslation();
   const store = useStore();
   const emit = useQueryEmit();
+  const queryClient = useQueryClient();
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([]);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [open, setOpen] = useState(false);
@@ -66,6 +74,11 @@ export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
       const data = await setPageProperties(pageId, { [key]: value }, true);
       setValues(data.properties ?? {});
       setError(null);
+      if (key === "owner") {
+        await queryClient.invalidateQueries({
+          queryKey: [PAGE_OWNER_KEY, pageId],
+        });
+      }
       if (data.treeMove) {
         applyConfirmedTreeMove(store.get, store.set, emit, data.treeMove);
       }
@@ -135,6 +148,7 @@ export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
                 key={def.id}
                 def={def}
                 value={values[def.key]}
+                pageId={pageId}
                 editable={editable && def.key !== "title"}
                 onChange={(v) => void saveKey(def.key, v)}
                 onFilter={
@@ -153,18 +167,32 @@ export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
 function PropertyRow({
   def,
   value,
+  pageId,
   editable,
   onChange,
   onFilter,
 }: {
   def: PropertyDefinition;
   value: unknown;
+  pageId: string;
   editable: boolean;
   onChange: (v: unknown) => void;
   onFilter?: (v: unknown) => void;
 }) {
   const options = def.options?.filter(Boolean) ?? [];
   const optionData = options.map((o) => ({ value: o, label: o }));
+
+  if (def.type === "user" || def.key === "owner") {
+    return (
+      <UserPropertyRow
+        label={def.label}
+        pageId={pageId}
+        value={value == null || value === "" ? null : String(value)}
+        editable={editable}
+        onChange={onChange}
+      />
+    );
+  }
 
   if (def.key === "type") {
     const classData = (def.options ?? []).map((o) => ({
@@ -323,6 +351,72 @@ function PropertyRow({
         if (String(value ?? "") !== next) onChange(next);
       }}
       onDoubleClick={() => value != null && value !== "" && onFilter?.(value)}
+    />
+  );
+}
+
+function UserPropertyRow({
+  label,
+  pageId,
+  value,
+  editable,
+  onChange,
+}: {
+  label: string;
+  pageId: string;
+  value: string | null;
+  editable: boolean;
+  onChange: (v: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [debouncedSearch] = useDebouncedValue(search, 200);
+  const { data: ownerInfo } = usePageOwnerQuery(pageId);
+  const { data: candidates = [], isLoading } = useOwnerCandidatesQuery(
+    pageId,
+    debouncedSearch,
+    editable,
+  );
+
+  const selectedLabel =
+    ownerInfo?.ownerId === value
+      ? ownerInfo?.owner?.name || ownerInfo?.owner?.email || value
+      : value;
+
+  const data = [
+    ...candidates.map((c) => ({
+      value: c.id,
+      label: c.name || c.email || c.id,
+    })),
+  ];
+  if (value && !data.some((d) => d.value === value)) {
+    data.unshift({ value, label: selectedLabel || value });
+  }
+
+  if (!editable) {
+    return (
+      <Group justify="space-between">
+        <Text size="sm">{label}</Text>
+        <Text size="sm" c={value ? undefined : "dimmed"}>
+          {selectedLabel || "—"}
+        </Text>
+      </Group>
+    );
+  }
+
+  return (
+    <Select
+      size="xs"
+      label={label}
+      searchable
+      clearable
+      data={data}
+      value={value}
+      searchValue={search}
+      onSearchChange={setSearch}
+      onChange={(next) => onChange(next ?? "")}
+      nothingFoundMessage={isLoading ? t("Loading…") : t("No accounts found")}
+      comboboxProps={{ withinPortal: true }}
     />
   );
 }

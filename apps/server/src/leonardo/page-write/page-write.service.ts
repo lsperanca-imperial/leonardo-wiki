@@ -121,11 +121,14 @@ export class PageWriteService {
     }
 
     const definitions = await this.properties.listDefinitions(workspaceId);
-    const validated = this.properties.validateAgainstSchema(
-      fromFm,
-      definitions,
-      opts?.existing ?? {},
-      opts?.merge ?? true,
+    const validated = await this.properties.normalizeUserProperties(
+      workspaceId,
+      this.properties.validateAgainstSchema(
+        fromFm,
+        definitions,
+        opts?.existing ?? {},
+        opts?.merge ?? true,
+      ),
     );
 
     // Existence checks for isPartOf (hard) and other refs (warnings).
@@ -145,7 +148,7 @@ export class PageWriteService {
       }
     }
 
-    for (const key of ['isAbout', 'supersedes', 'supersededBy', 'conformsTo', 'owner'] as const) {
+    for (const key of ['isAbout', 'supersedes', 'supersededBy', 'conformsTo'] as const) {
       const val = validated[key];
       const ids = Array.isArray(val)
         ? val.map(String)
@@ -157,17 +160,6 @@ export class PageWriteService {
         const hit = await this.refs.findBySectioId(workspaceId, id);
         if (!hit) {
           warnings.push(`unresolved ${key}: ${id}`);
-          continue;
-        }
-        if (key === 'owner') {
-          const ownerClass = canonicalType(String(hit.properties?.type ?? ''));
-          if (ownerClass !== 'Person') {
-            throw leonardoBadRequest(
-              LeonardoErrorCode.OWNER_NOT_PERSON,
-              `owner must be a Person page, got ${ownerClass || 'unknown'}`,
-              { id, type: ownerClass },
-            );
-          }
         }
       }
     }
@@ -238,7 +230,7 @@ export class PageWriteService {
       if (owner === undefined || owner === null || owner === '') {
         throw leonardoBadRequest(
           LeonardoErrorCode.OWNER_REQUIRED,
-          `${type} requires an owner, and the owner must be a Person page`,
+          `${type} requires an owner, and the owner must be a workspace account`,
           { key: 'owner', type },
         );
       }

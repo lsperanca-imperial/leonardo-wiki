@@ -23,7 +23,7 @@ legacy_types:
 
 # First match wins. `kind` is derived and never stored.
 # `root` — only this class may have no isPartOf.
-# `owner_required` — must point at a Person page.
+# `owner_required` — must point at a workspace account.
 types:
   Event:
     label: Event
@@ -43,8 +43,8 @@ types:
     pick_when: Is it a person?
     note: >
       Carries email and at least one externalRef: how to reach them, and
-      where they exist outside the wiki. A role such as owner of a lab is
-      the owner property on that page.
+      where they exist outside the wiki. Accountable roles on Hub/Programme/
+      Project pages use the owner property (a workspace account), not this class.
   Team:
     label: Team
     id_prefix: team
@@ -165,14 +165,14 @@ relations:
   owner:
     vocab: sectio:owner
     label: Owner
-    kind: ref
+    kind: user
     cardinality: 0..1
-    target: [Person]
     note: >
-      The Person who audits the page. Allowed on every class. Required on
-      Task, Hub, Programme, Project, Service, Decision and Skill. Must resolve
-      to a Person page (OWNER_NOT_PERSON). Where absent, the effective owner is
-      the nearest ancestor's owner.
+      The workspace account who audits the page. Allowed on every class.
+      Required on Task, Hub, Programme, Project, Service, Decision and Skill.
+      Stored as the user's UUID (email accepted on write and normalised).
+      OWNER_NOT_USER when the value is not an active workspace account.
+      Where absent, the effective owner is the nearest ancestor's owner.
   email:
     vocab: sectio:email
     label: Email

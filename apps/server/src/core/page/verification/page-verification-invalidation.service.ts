@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { sql } from 'kysely';
@@ -7,8 +7,10 @@ import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { IVerificationInvalidatedJob } from '../../../integrations/queue/constants/queue.interface';
 import { PageHistoryRepo } from '@docmost/db/repos/page/page-history.repo';
+import { WsService } from '../../../ws/ws.service';
 import {
   isMachineAuth,
+  shouldInvalidateForActor,
   shouldInvalidateVerification,
   shouldRecordLegacyBaseline,
 } from './page-verification-invalidation.utils';
@@ -28,11 +30,12 @@ export class PageVerificationInvalidationService {
     private readonly notificationQueue: Queue,
     private readonly pageHistoryRepo: PageHistoryRepo,
     @InjectKysely() private readonly db: KyselyDB,
+    @Optional() private readonly wsService?: WsService,
   ) {}
 
   /**
-   * Agent accounts and API/OAuth clients clear verification.
-   * A human session does not.
+   * Agent accounts and API/OAuth clients always clear verification.
+   * Human sessions still go through invalidateForEdit (cross-human check).
    */
   async clearsVerification(
     user: { id?: string; apiKey?: unknown; authType?: string } | null | undefined,
@@ -68,6 +71,7 @@ export class PageVerificationInvalidationService {
         'type',
         'status',
         'verifiedAt',
+        'verifiedById',
         'requestedAt',
         'expiresAt',
         'invalidatedAt',
@@ -81,6 +85,11 @@ export class PageVerificationInvalidationService {
     if (
       !verification ||
       !shouldInvalidateVerification(verification, input.changedAt, now) ||
+      !shouldInvalidateForActor(
+        verification,
+        input.userId,
+        !!input.alwaysInvalidate,
+      ) ||
       !input.isMeaningfulChange()
     ) {
       return null;
@@ -131,6 +140,23 @@ export class PageVerificationInvalidationService {
     actorId: string | null,
     source: 'content' | 'title',
   ): Promise<void> {
+    if (this.wsService) {
+      try {
+        await this.wsService.emitCommentEvent(
+          invalidation.spaceId,
+          invalidation.pageId,
+          {
+            operation: 'verificationUpdated',
+            pageId: invalidation.pageId,
+          },
+        );
+      } catch (err) {
+        this.logger.warn(
+          `verificationUpdated could not be sent: ${err?.['message'] ?? err}`,
+        );
+      }
+    }
+
     const job: IVerificationInvalidatedJob = {
       ...invalidation,
       actorId,

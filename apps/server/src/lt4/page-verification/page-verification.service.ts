@@ -91,7 +91,12 @@ export function addPeriod(from: Date, amount: number, unit: PeriodUnit): Date {
   return d;
 }
 
-type UserRef = { id: string; name: string | null; avatarUrl: string | null };
+type UserRef = {
+  id: string;
+  name: string | null;
+  avatarUrl: string | null;
+  email: string | null;
+};
 
 @Injectable()
 export class PageVerificationService {
@@ -158,7 +163,7 @@ export class PageVerificationService {
     if (unique.length === 0) return new Map();
     const rows = await this.db
       .selectFrom('users')
-      .select(['id', 'name', 'avatarUrl'])
+      .select(['id', 'name', 'avatarUrl', 'email'])
       .where('id', 'in', unique)
       .execute();
     return new Map(rows.map((r) => [r.id, r]));

@@ -14,7 +14,12 @@ export type VerificationState =
   | "approved"
   | "rejected";
 
-export type UserRef = { id: string; name: string | null; avatarUrl: string | null };
+export type UserRef = {
+  id: string;
+  name: string | null;
+  avatarUrl: string | null;
+  email?: string | null;
+};
 
 export interface IPageVerificationInfo {
   pageId: string;

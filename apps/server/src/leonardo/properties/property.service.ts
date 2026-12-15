@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
@@ -37,9 +38,10 @@ import { isDeepStrictEqual } from 'node:util';
 
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const URL_RE = /^https?:\/\/\S+$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Stable Sectio id / ref: prefix:stem */
 const REF_RE = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z0-9_./:-]+$/;
 
@@ -212,11 +214,14 @@ export class PropertyService {
 
     const definitions = await this.listDefinitions(page.workspaceId);
     const existing = ((page as any).properties ?? {}) as PageProperties;
-    const validated = this.validateAgainstSchema(
-      incoming,
-      definitions,
-      existing,
-      !!opts?.merge,
+    const validated = await this.normalizeUserProperties(
+      page.workspaceId,
+      this.validateAgainstSchema(
+        incoming,
+        definitions,
+        existing,
+        !!opts?.merge,
+      ),
     );
     const contradicted = asIdList(validated.contradicts);
     if (contradicted.length) {
@@ -250,10 +255,8 @@ export class PropertyService {
       return move;
     });
 
-    if (
-      propertiesChanged &&
-      (await this.verification.clearsVerification(user))
-    ) {
+    if (propertiesChanged) {
+      const alwaysInvalidate = await this.verification.clearsVerification(user);
       const invalidation = await executeTx(this.db, (trx) =>
         this.verification.invalidateForEdit(
           {
@@ -262,6 +265,7 @@ export class PropertyService {
             changedAt: null,
             isMeaningfulChange: () => true,
             loadPreviousState: async () => page,
+            alwaysInvalidate,
           },
           trx,
         ),
@@ -329,13 +333,76 @@ export class PropertyService {
       return { properties: existing ?? {}, body: markdown };
     }
     const definitions = await this.listDefinitions(workspaceId);
-    const validated = this.validateAgainstSchema(
-      properties,
-      definitions,
-      existing ?? {},
-      true,
+    const validated = await this.normalizeUserProperties(
+      workspaceId,
+      this.validateAgainstSchema(
+        properties,
+        definitions,
+        existing ?? {},
+        true,
+      ),
     );
     return { properties: validated, body };
+  }
+
+  /**
+   * Resolve owner (and any other user-typed keys) to a workspace user UUID.
+   * Accepts UUID or email; rejects unknown accounts.
+   */
+  async normalizeUserProperties(
+    workspaceId: string,
+    properties: PageProperties,
+  ): Promise<PageProperties> {
+    if (!Object.prototype.hasOwnProperty.call(properties, 'owner')) {
+      return properties;
+    }
+    const raw = properties.owner;
+    if (raw === null || raw === undefined || raw === '') {
+      return { ...properties, owner: raw === '' ? '' : raw };
+    }
+    const resolved = await this.resolveWorkspaceUserId(
+      workspaceId,
+      String(raw),
+    );
+    if (!resolved) {
+      throw leonardoBadRequest(
+        LeonardoErrorCode.OWNER_NOT_USER,
+        'owner must be an active workspace account (user id or email)',
+        { key: 'owner', value: String(raw) },
+      );
+    }
+    return { ...properties, owner: resolved };
+  }
+
+  async resolveWorkspaceUserId(
+    workspaceId: string,
+    value: string,
+  ): Promise<string | null> {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (UUID_RE.test(trimmed)) {
+      const byId = await this.db
+        .selectFrom('users')
+        .select('id')
+        .where('workspaceId', '=', workspaceId)
+        .where('id', '=', trimmed)
+        .where('deletedAt', 'is', null)
+        .where('deactivatedAt', 'is', null)
+        .executeTakeFirst();
+      return byId?.id ?? null;
+    }
+    if (EMAIL_RE.test(trimmed)) {
+      const byEmail = await this.db
+        .selectFrom('users')
+        .select('id')
+        .where('workspaceId', '=', workspaceId)
+        .where(sql`lower(email)`, '=', trimmed.toLowerCase())
+        .where('deletedAt', 'is', null)
+        .where('deactivatedAt', 'is', null)
+        .executeTakeFirst();
+      return byEmail?.id ?? null;
+    }
+    return null;
   }
 
   async markdownWithFrontmatter(user: User, pageId: string): Promise<string> {
@@ -452,6 +519,18 @@ export class PropertyService {
           throw leonardoBadRequest(
             LeonardoErrorCode.INVALID_REF,
             `Property "${key}" must be a stable ref id (prefix:stem)`,
+            { key, value: s },
+          );
+        }
+        return s;
+      }
+      case 'user': {
+        const s = String(value).trim();
+        if (!s) return '';
+        if (!UUID_RE.test(s) && !EMAIL_RE.test(s)) {
+          throw leonardoBadRequest(
+            LeonardoErrorCode.OWNER_NOT_USER,
+            `Property "${key}" must be a workspace user id or email`,
             { key, value: s },
           );
         }

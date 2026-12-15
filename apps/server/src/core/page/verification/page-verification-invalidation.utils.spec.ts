@@ -2,6 +2,7 @@ import {
   getVerificationStateEnteredAt,
   isMachineAuth,
   isSameTitle,
+  shouldInvalidateForActor,
   shouldInvalidateVerification,
   shouldRecordLegacyBaseline,
 } from './page-verification-invalidation.utils';
@@ -22,6 +23,7 @@ const qms = (
   type: 'qms',
   status,
   verifiedAt: VERIFIED_AT,
+  verifiedById: 'verifier-1',
   requestedAt: REQUESTED_AT,
   expiresAt: null,
   invalidatedAt: null,
@@ -35,6 +37,7 @@ const expiring = (
   type: 'expiring',
   status: null,
   verifiedAt: VERIFIED_AT,
+  verifiedById: 'verifier-1',
   requestedAt: null,
   expiresAt: new Date('2026-12-01T00:00:00.000Z'),
   invalidatedAt: null,
@@ -219,5 +222,53 @@ describe('isMachineAuth', () => {
     expect(isMachineAuth({ authType: 'access', id: 'u' } as any)).toBe(false);
     expect(isMachineAuth({ authType: 'collab' })).toBe(false);
     expect(isMachineAuth(null)).toBe(false);
+  });
+});
+
+describe('shouldInvalidateForActor', () => {
+  it('always invalidates when alwaysInvalidate is set', () => {
+    expect(
+      shouldInvalidateForActor(
+        { verifiedById: 'verifier-1' },
+        'verifier-1',
+        true,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps verification when the same human edits', () => {
+    expect(
+      shouldInvalidateForActor(
+        { verifiedById: 'verifier-1' },
+        'verifier-1',
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it('invalidates when another human edits', () => {
+    expect(
+      shouldInvalidateForActor(
+        { verifiedById: 'verifier-1' },
+        'editor-2',
+        false,
+      ),
+    ).toBe(true);
+  });
+
+  it('invalidates when verifiedById is missing', () => {
+    expect(
+      shouldInvalidateForActor({ verifiedById: null }, 'editor-2', false),
+    ).toBe(true);
+  });
+
+  it('invalidates when the actor id is missing', () => {
+    expect(
+      shouldInvalidateForActor(
+        { verifiedById: 'verifier-1' },
+        null,
+        false,
+      ),
+    ).toBe(true);
   });
 });

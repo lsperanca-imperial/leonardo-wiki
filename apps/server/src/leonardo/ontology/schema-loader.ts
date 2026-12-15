@@ -9,6 +9,7 @@ export type SchemaRelationKind =
   | 'literal'
   | 'object'
   | 'ref'
+  | 'user'
   | 'date'
   | 'enum'
   | 'list'

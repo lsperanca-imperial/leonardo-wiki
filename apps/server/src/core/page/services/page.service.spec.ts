@@ -108,7 +108,14 @@ describe('PageService', () => {
       stored.id,
       trx,
     );
-    expect(verification.invalidateForEdit).not.toHaveBeenCalled();
+    expect(verification.invalidateForEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pageId: stored.id,
+        userId: writer.id,
+        alwaysInvalidate: false,
+      }),
+      trx,
+    );
     expect(watchers.add).toHaveBeenCalledTimes(1);
   });
 
@@ -123,6 +130,7 @@ describe('PageService', () => {
 
     expect(verification.invalidateForEdit).toHaveBeenCalledTimes(1);
     const [verificationInput] = verification.invalidateForEdit.mock.calls[0];
+    expect(verificationInput.alwaysInvalidate).toBe(true);
     expect(await verificationInput.loadPreviousState()).toMatchObject(stored);
   });
 

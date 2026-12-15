@@ -305,11 +305,7 @@ export class PageService {
 
       if (!titleChanged) return { invalidation: null };
 
-      // A person renaming a page keeps it verified. An agent or API does not.
-      if (!(await this.pageVerificationInvalidationService.clearsVerification(user))) {
-        return { invalidation: null };
-      }
-
+      // Same human who verified keeps it; another human, agent, or API clears it.
       const invalidation =
         await this.pageVerificationInvalidationService.invalidateForEdit(
           {
@@ -324,6 +320,10 @@ export class PageService {
               });
               return { ...current, content };
             },
+            alwaysInvalidate:
+              await this.pageVerificationInvalidationService.clearsVerification(
+                user,
+              ),
           },
           trx,
         );

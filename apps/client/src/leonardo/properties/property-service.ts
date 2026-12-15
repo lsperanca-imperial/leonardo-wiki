@@ -11,6 +11,7 @@ export type PropertyType =
   | "bool"
   | "ref"
   | "ref[]"
+  | "user"
   | "id";
 
 export type PropertyDefinition = {

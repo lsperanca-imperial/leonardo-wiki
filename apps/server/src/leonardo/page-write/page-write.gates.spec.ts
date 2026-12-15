@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LeonardoErrorCode } from '../errors';
+import { LeonardoErrorCode, leonardoBadRequest } from '../errors';
 import { setSchemaCache } from '../ontology/schema-loader';
 import { PageWriteService } from './page-write.service';
 
@@ -29,12 +29,34 @@ const hub = {
   properties: { id: 'hub:data-delivery', type: 'Hub' },
 };
 
+const ownerUserId = '11111111-1111-4111-8111-111111111111';
+
 function service() {
   const properties = {
     listDefinitions: async () => [],
     validateAgainstSchema: (incoming: Record<string, unknown>) => ({
       ...incoming,
     }),
+    normalizeUserProperties: async (
+      _workspaceId: string,
+      props: Record<string, unknown>,
+    ) => {
+      if (!Object.prototype.hasOwnProperty.call(props, 'owner')) return props;
+      const raw = props.owner;
+      if (raw === null || raw === undefined || raw === '') return props;
+      const value = String(raw);
+      if (
+        value === ownerUserId ||
+        value === 'llohann@imperial.ac.uk'
+      ) {
+        return { ...props, owner: ownerUserId };
+      }
+      throw leonardoBadRequest(
+        LeonardoErrorCode.OWNER_NOT_USER,
+        'owner must be an active workspace account (user id or email)',
+        { key: 'owner', value },
+      );
+    },
   };
   const refs = {
     assertIsPartOfChain: async () => undefined,
@@ -97,7 +119,7 @@ externalRefs:
     ]);
   });
 
-  it('requires a Person owner and a Monday ref on a Task', async () => {
+  it('requires a workspace-account owner and a Monday ref on a Task', async () => {
     await expect(
       svc.prepareMarkdownWrite(
         {} as any,
@@ -112,7 +134,7 @@ externalRefs:
       svc.prepareMarkdownWrite(
         {} as any,
         'w',
-        `---\ntype: Task\nid: task:x\nisPartOf: hub:data-delivery\nowner: person:llohann\n---\n`,
+        `---\ntype: Task\nid: task:x\nisPartOf: hub:data-delivery\nowner: ${ownerUserId}\n---\n`,
       ),
     ).rejects.toMatchObject({
       response: { code: LeonardoErrorCode.TASK_REF_REQUIRED },
@@ -125,7 +147,7 @@ externalRefs:
 type: Task
 id: task:x
 isPartOf: hub:data-delivery
-owner: person:llohann
+owner: ${ownerUserId}
 externalRefs:
   - ${monday}
 ---
@@ -133,6 +155,7 @@ Body
 `,
     );
     expect(ok.kind).toBe('log');
+    expect(ok.properties.owner).toBe(ownerUserId);
     expect(ok.properties.externalRefs).toEqual([monday]);
   });
 
@@ -145,7 +168,7 @@ Body
 type: Task
 id: task:x
 isPartOf: hub:data-delivery
-owner: person:llohann
+owner: ${ownerUserId}
 status: Working
 externalRefs:
   - ${monday}
@@ -157,7 +180,7 @@ externalRefs:
     });
   });
 
-  it('refuses an owner that is not a Person', async () => {
+  it('refuses an owner that is not a workspace account', async () => {
     await expect(
       svc.prepareMarkdownWrite(
         {} as any,
@@ -171,7 +194,7 @@ owner: hub:data-delivery
 `,
       ),
     ).rejects.toMatchObject({
-      response: { code: LeonardoErrorCode.OWNER_NOT_PERSON },
+      response: { code: LeonardoErrorCode.OWNER_NOT_USER },
     });
   });
 
@@ -180,7 +203,7 @@ owner: hub:data-delivery
       svc.prepareMarkdownWrite(
         {} as any,
         'w',
-        `---\ntype: Decision\nid: decision:x\nisPartOf: hub:data-delivery\nowner: person:llohann\n---\n`,
+        `---\ntype: Decision\nid: decision:x\nisPartOf: hub:data-delivery\nowner: ${ownerUserId}\n---\n`,
       ),
     ).rejects.toMatchObject({
       response: { code: LeonardoErrorCode.DECISION_GROUNDING_REQUIRED },
@@ -193,7 +216,7 @@ owner: hub:data-delivery
 type: Decision
 id: decision:x
 isPartOf: hub:data-delivery
-owner: person:llohann
+owner: ${ownerUserId}
 isAbout:
   - event:meeting
 ---
@@ -210,7 +233,7 @@ isAbout:
 type: Determination
 id: decision:old
 isPartOf: hub:data-delivery
-owner: person:llohann
+owner: ${ownerUserId}
 mondayItem:
   - ${monday}
 isAbout:

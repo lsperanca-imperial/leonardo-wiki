@@ -185,21 +185,21 @@ function buildOne(
     case 'missing':
       return sql<SqlBool>`NOT (pages.properties ? ${key})`;
     case 'eq':
-      assertOps(type, ['text', 'bool', 'url', 'page', 'date'], filter.op);
+      assertOps(type, ['text', 'bool', 'url', 'page', 'date', 'user'], filter.op);
       if (type === 'bool') {
         const b = coerceBool(filter.value, key);
         return sql<SqlBool>`(pages.properties->>${key})::boolean = ${b}`;
       }
       return sql<SqlBool>`pages.properties->>${key} = ${String(filter.value)}`;
     case 'neq':
-      assertOps(type, ['text', 'bool', 'url', 'page', 'date'], filter.op);
+      assertOps(type, ['text', 'bool', 'url', 'page', 'date', 'user'], filter.op);
       if (type === 'bool') {
         const b = coerceBool(filter.value, key);
         return sql<SqlBool>`(pages.properties->>${key})::boolean IS DISTINCT FROM ${b}`;
       }
       return sql<SqlBool>`pages.properties->>${key} IS DISTINCT FROM ${String(filter.value)}`;
     case 'in': {
-      assertOps(type, ['text', 'page', 'text[]'], filter.op);
+      assertOps(type, ['text', 'page', 'text[]', 'user'], filter.op);
       if (!Array.isArray(filter.value) || filter.value.length === 0) {
         throw leonardoBadRequest(
           LeonardoErrorCode.INVALID_FILTER_VALUE,

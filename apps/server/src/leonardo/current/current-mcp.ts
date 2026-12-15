@@ -16,7 +16,7 @@ export function registerCurrentTools(
     {
       title: 'Effective owner',
       description:
-        'The page owner, or the nearest ancestor owner the caller can read. ownerInheritedFrom is that ancestor, or null when the page has its own owner.',
+        'The page owner account (id, name, email, avatarUrl), or the nearest ancestor owner the caller can read. ownerId is the workspace user UUID. ownerInheritedFrom is that ancestor page id, or null when the page has its own owner.',
       inputSchema: z.object({ pageId: z.string().uuid() }),
       annotations: { readOnlyHint: true },
     },

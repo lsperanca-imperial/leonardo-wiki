@@ -29,19 +29,38 @@ describe('current records', () => {
     expect(
       inheritedOwner([
         { id: 'child', canView: true },
-        { id: 'parent', owner: 'person:ada', canView: true },
+        { id: 'parent', owner: '11111111-1111-4111-8111-111111111111', canView: true },
       ]),
-    ).toEqual({ owner: 'person:ada', ownerInheritedFrom: 'parent' });
+    ).toEqual({
+      owner: '11111111-1111-4111-8111-111111111111',
+      ownerInheritedFrom: 'parent',
+    });
     expect(
-      inheritedOwner([{ id: 'self', owner: 'person:ada', canView: true }]),
-    ).toEqual({ owner: 'person:ada', ownerInheritedFrom: null });
+      inheritedOwner([
+        {
+          id: 'self',
+          owner: '11111111-1111-4111-8111-111111111111',
+          canView: true,
+        },
+      ]),
+    ).toEqual({
+      owner: '11111111-1111-4111-8111-111111111111',
+      ownerInheritedFrom: null,
+    });
     expect(
       inheritedOwner([
         { id: 'child', canView: true },
-        { id: 'hidden', owner: 'person:secret', canView: false },
-        { id: 'root', owner: 'person:ada', canView: true },
+        {
+          id: 'hidden',
+          owner: '22222222-2222-4222-8222-222222222222',
+          canView: false,
+        },
+        { id: 'root', owner: '11111111-1111-4111-8111-111111111111', canView: true },
       ]),
-    ).toEqual({ owner: 'person:ada', ownerInheritedFrom: 'root' });
+    ).toEqual({
+      owner: '11111111-1111-4111-8111-111111111111',
+      ownerInheritedFrom: 'root',
+    });
   });
 
   it('notifies a page once on the day it ends', () => {

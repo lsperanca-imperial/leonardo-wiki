@@ -204,22 +204,22 @@ export class PersistenceExtension implements Extension {
         );
 
         const actor = lastContext?.user ?? null;
-        // The editor keeps a verified page verified. An agent or API write clears it.
-        if (
-          await this.pageVerificationInvalidationService.clearsVerification(actor)
-        ) {
-          invalidation =
-            await this.pageVerificationInvalidationService.invalidateForEdit(
-              {
-                pageId: page.id,
-                userId: actor?.id ?? null,
-                changedAt: null,
-                isMeaningfulChange: () => edited,
-                loadPreviousState: async () => page,
-              },
-              trx,
-            );
-        }
+        // Same human who verified keeps it; another human, agent, or API clears it.
+        invalidation =
+          await this.pageVerificationInvalidationService.invalidateForEdit(
+            {
+              pageId: page.id,
+              userId: actor?.id ?? null,
+              changedAt: null,
+              isMeaningfulChange: () => edited,
+              loadPreviousState: async () => page,
+              alwaysInvalidate:
+                await this.pageVerificationInvalidationService.clearsVerification(
+                  actor,
+                ),
+            },
+            trx,
+          );
 
         this.logger.debug(`Page updated: ${pageId} - SlugId: ${page.slugId}`);
       });

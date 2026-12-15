@@ -5,6 +5,7 @@ export type VerificationEditState = Pick<
   | 'type'
   | 'status'
   | 'verifiedAt'
+  | 'verifiedById'
   | 'requestedAt'
   | 'expiresAt'
   | 'invalidatedAt'
@@ -27,4 +28,6 @@ export type InvalidateForEditInput = {
   changedAt: Date | null;
   isMeaningfulChange: () => boolean;
   loadPreviousState: () => Promise<Page>;
+  /** True for API keys, OAuth clients, and active agents. */
+  alwaysInvalidate?: boolean;
 };

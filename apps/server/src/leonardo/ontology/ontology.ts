@@ -143,6 +143,8 @@ export function propertyTypeFor(rel: SchemaRelation): PropertyType {
         : 'url[]';
     case 'enum':
       return 'text';
+    case 'user':
+      return 'user';
     case 'object':
     case 'ref':
       return rel.cardinality === '1' || rel.cardinality === '0..1'
