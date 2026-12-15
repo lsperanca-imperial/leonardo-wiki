@@ -77,7 +77,7 @@ export class LeonardoMcpTools {
       {
         title: 'Query pages',
         description:
-          'Lists pages by property filters. Superseded pages are left out unless includeSuperseded is true. Decisions, logs, and learned pages are left out unless kinds or scopes asks for them. Uses the same access check as search.',
+          'Lists pages by property filters. Superseded pages are left out unless includeSuperseded is true. Decisions and logs are left out unless kinds asks for them. Uses the same access check as search.',
         inputSchema: z.object({
           spaceId: z.string().uuid().optional(),
           filters: filterSchema,
@@ -93,7 +93,6 @@ export class LeonardoMcpTools {
           includeSuperseded: z.boolean().optional(),
           includeEnded: z.boolean().optional(),
           kinds: z.array(z.enum(['page', 'decision', 'log'])).optional(),
-          scopes: z.array(z.enum(['own', 'learned'])).optional(),
         }),
         annotations: { readOnlyHint: true },
       },

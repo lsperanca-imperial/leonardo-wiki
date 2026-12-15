@@ -53,7 +53,6 @@ export type SectioSchema = {
     decision: string[];
     log: string[];
   };
-  queryScopes: string[];
 };
 
 const SPRINT1_KEYS = new Set([
@@ -63,7 +62,6 @@ const SPRINT1_KEYS = new Set([
   'altLabel',
   'isPartOf',
   'isAbout',
-  'scope',
   'owner',
   'email',
   'actualStartDate',
@@ -154,7 +152,6 @@ export function loadSectioSchema(raw?: string, opts?: { cache?: boolean }): Sect
     legacyTypes,
     writeParameters: Object.keys(doc.write_parameters ?? {}),
     queryKinds: { page: true, decision, log },
-    queryScopes: Array.isArray(doc.query_scopes) ? doc.query_scopes : [],
   };
   if (!raw || opts?.cache) {
     cached = schema;

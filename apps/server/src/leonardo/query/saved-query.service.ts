@@ -30,7 +30,6 @@ export type QueryRequest = {
   includeSuperseded?: boolean;
   includeEnded?: boolean;
   kinds?: Array<'page' | 'decision' | 'log'>;
-  scopes?: Array<'own' | 'learned'>;
 };
 
 @Injectable()
@@ -56,7 +55,6 @@ export class SavedQueryService {
         includeSuperseded: req.includeSuperseded,
         includeEnded: req.includeEnded,
         kinds: req.kinds,
-        scopes: req.scopes,
       },
       { userId: user.id, workspaceId: workspace.id },
     );

@@ -303,7 +303,6 @@ def ref_md(sid: str, title: str, parent: str, about: str, paths: list[str]) -> s
         f"title: {title}\n"
         f"owner: person:llohann\n"
         f"isPartOf: {parent}\n"
-        f"scope: own\n"
         f"---\n\n"
         f"# {title}\n\n"
         f"{about}\n\n"
@@ -322,7 +321,6 @@ def parent_md(
         f"title: {title}\n"
         f"owner: person:llohann\n"
         f"isPartOf: {parent}\n"
-        f"scope: own\n"
         f"---\n\n"
         f"# {title.removeprefix('Report — ').strip() or title}\n\n"
         f"{about}\n\n"
@@ -338,7 +336,6 @@ def prose_md(sid: str, title: str, parent: str, body: str) -> str:
         f"title: {title}\n"
         f"owner: person:llohann\n"
         f"isPartOf: {parent}\n"
-        f"scope: own\n"
         f"---\n\n{body}"
     )
 

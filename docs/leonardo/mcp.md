@@ -17,9 +17,7 @@ Search, query, and `find` leave out a page that has `supersededBy`
 unless `includeSuperseded` is true. They also leave out a page whose
 `actualEndDate` is before today unless `includeEnded` is true. A page whose
 class is a decision or a log stays out of search and query unless `kinds`
-asks for it. A page with `scope: learned` stays out of search and query
-unless `scopes` asks for it. A page with no class counts as an ordinary
-page. A page with no scope counts as own.
+asks for it. A page with no class counts as an ordinary page.
 
 `find` is Linux `find`. `path` is the start: a space slug, then
 slash-separated page titles or Sectio ids. A segment other than the space

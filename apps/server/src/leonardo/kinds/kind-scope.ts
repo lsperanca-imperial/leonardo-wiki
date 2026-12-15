@@ -1,13 +1,11 @@
-// Everyday answers are ordinary own pages. Kind is derived from the class.
+// Everyday answers are ordinary pages. Kind is derived from the class.
 import { Expression, SqlBool, sql } from 'kysely';
 import { loadSectioSchema, SectioSchema } from '../ontology/schema-loader';
 import { LeonardoErrorCode, leonardoBadRequest } from '../errors';
 
 export const QUERY_KINDS = ['page', 'decision', 'log'] as const;
-export const QUERY_SCOPES = ['own', 'learned'] as const;
 
 export type QueryKindName = (typeof QUERY_KINDS)[number];
-export type QueryScopeName = (typeof QUERY_SCOPES)[number];
 
 type Clause = { key?: string; any?: { key?: string }[]; not?: { key?: string }[] };
 
@@ -53,20 +51,11 @@ export function normalizeKinds(kinds?: string[] | null): QueryKindName[] {
   return out;
 }
 
-export function normalizeScopes(scopes?: string[] | null): QueryScopeName[] {
-  if (scopes == null) return ['own'];
-  const out: QueryScopeName[] = [];
-  for (const scope of scopes) {
-    if (!QUERY_SCOPES.includes(scope as QueryScopeName)) {
-      throw leonardoBadRequest(
-        LeonardoErrorCode.INVALID_FILTER_VALUE,
-        'scopes must be own or learned',
-        { value: scope },
-      );
-    }
-    if (!out.includes(scope as QueryScopeName)) out.push(scope as QueryScopeName);
-  }
-  return out;
+/** True when kinds asks for more than the default ordinary-page set. */
+export function hasNonDefaultKinds(kinds?: string[] | null): boolean {
+  if (kinds == null) return false;
+  const normalized = normalizeKinds(kinds);
+  return !(normalized.length === 1 && normalized[0] === 'page');
 }
 
 export function clausesMention(filters: Clause[] | undefined, key: string): boolean {
@@ -89,29 +78,12 @@ export function matchesKind(
   return kinds.includes(derivedKind(type, schema));
 }
 
-export function matchesScope(
-  scope: string | null | undefined,
-  scopes: QueryScopeName[],
-): boolean {
-  if (scopes.length === 0) return false;
-  const learned = (scope ?? '').trim() === 'learned';
-  return learned ? scopes.includes('learned') : scopes.includes('own');
-}
-
 export function kindSql(
   kinds?: string[] | null,
   filters?: Clause[],
 ): Expression<SqlBool> {
   if (kinds == null && clausesMention(filters, 'kind')) return sql<SqlBool>`true`;
   return kindListSql(normalizeKinds(kinds));
-}
-
-export function scopeSql(
-  scopes?: string[] | null,
-  filters?: Clause[],
-): Expression<SqlBool> {
-  if (scopes == null && clausesMention(filters, 'scope')) return sql<SqlBool>`true`;
-  return scopeListSql(normalizeScopes(scopes));
 }
 
 export function kindListSql(kinds: QueryKindName[]): Expression<SqlBool> {
@@ -127,13 +99,4 @@ export function kindListSql(kinds: QueryKindName[]): Expression<SqlBool> {
   }
   const include = kinds.flatMap((kind) => typeNamesForKind(kind, schema));
   return sql<SqlBool>`pages.properties->>'type' = ANY(${include}::text[])`;
-}
-
-export function scopeListSql(scopes: QueryScopeName[]): Expression<SqlBool> {
-  if (scopes.length === 0) return sql<SqlBool>`false`;
-  const own = scopes.includes('own');
-  const learned = scopes.includes('learned');
-  if (own && learned) return sql<SqlBool>`true`;
-  if (learned) return sql<SqlBool>`pages.properties->>'scope' = 'learned'`;
-  return sql<SqlBool>`coalesce(pages.properties->>'scope', '') <> 'learned'`;
 }

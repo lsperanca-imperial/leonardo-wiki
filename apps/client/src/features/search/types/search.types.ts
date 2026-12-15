@@ -53,6 +53,8 @@ export interface IPageSearchParams {
   verification?: "verified" | "unverified" | "expired";
   titleOnly?: boolean;
   includeArchived?: boolean;
+  /** Leonardo: default is ordinary pages. Pass decision/log/all via the Type menu. */
+  kinds?: Array<"page" | "decision" | "log">;
 }
 
 export interface IAttachmentSearch {

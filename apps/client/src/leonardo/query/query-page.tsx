@@ -59,7 +59,6 @@ export function QueryPage() {
   const [includeEnded, setIncludeEnded] = useState(false);
   const [includeDecisions, setIncludeDecisions] = useState(false);
   const [includeLogs, setIncludeLogs] = useState(false);
-  const [includeLearned, setIncludeLearned] = useState(false);
 
   const draft: QueryDraft = {
     spaceId: space?.id,
@@ -79,7 +78,6 @@ export function QueryPage() {
       ...(includeDecisions ? (["decision"] as const) : []),
       ...(includeLogs ? (["log"] as const) : []),
     ],
-    scopes: includeLearned ? ["own", "learned"] : ["own"],
   };
 
   const loadSaved = useCallback(async () => {
@@ -195,12 +193,6 @@ export function QueryPage() {
           label="Include logs"
           checked={includeLogs}
           onChange={(event) => setIncludeLogs(event.currentTarget.checked)}
-          mb={8}
-        />
-        <Checkbox
-          label="Include learned"
-          checked={includeLearned}
-          onChange={(event) => setIncludeLearned(event.currentTarget.checked)}
           mb={8}
         />
       </Group>

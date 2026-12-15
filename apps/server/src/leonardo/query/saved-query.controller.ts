@@ -45,11 +45,6 @@ class QueryDto {
 
   @IsOptional()
   @IsArray()
-  @IsIn(['own', 'learned'], { each: true })
-  scopes?: Array<'own' | 'learned'>;
-
-  @IsOptional()
-  @IsArray()
   @IsObject({ each: true })
   filters?: PropertyClause[];
 

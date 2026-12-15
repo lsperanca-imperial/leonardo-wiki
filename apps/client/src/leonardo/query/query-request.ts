@@ -24,7 +24,6 @@ export type QueryDraft = {
   includeSuperseded?: boolean;
   includeEnded?: boolean;
   kinds?: Array<"page" | "decision" | "log">;
-  scopes?: Array<"own" | "learned">;
 };
 
 function oneFilter(keyRaw: string, op: QueryOp, value: string): PropertyFilter | null {
@@ -72,10 +71,6 @@ export function queryRequest(draft: QueryDraft) {
     ...(draft.kinds &&
     !(draft.kinds.length === 1 && draft.kinds[0] === "page")
       ? { kinds: draft.kinds }
-      : {}),
-    ...(draft.scopes &&
-    !(draft.scopes.length === 1 && draft.scopes[0] === "own")
-      ? { scopes: draft.scopes }
       : {}),
   };
 }

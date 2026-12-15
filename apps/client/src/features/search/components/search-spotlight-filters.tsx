@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import cx from "clsx";
 import {
   Button,
@@ -65,7 +71,10 @@ export function SearchSpotlightFilters({
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(
     spaceId || null
   );
-  const [contentType, setContentType] = useState<string | null>("page");
+  /** Merged Docmost Type + Leonardo kind. */
+  const [typeSelection, setTypeSelection] = useState<
+    "page" | "decision" | "log" | "all" | "attachment"
+  >("page");
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
   const [selectedCreatorName, setSelectedCreatorName] = useState<string | null>(
     null
@@ -107,8 +116,32 @@ export function SearchSpotlightFilters({
     : null;
   const spaceArchived = !!selectedSpaceData?.archivedAt;
 
-  const contentTypeOptions = [
+  const contentType =
+    typeSelection === "attachment" ? "attachment" : "page";
+  const kinds = useMemo(():
+    | Array<"page" | "decision" | "log">
+    | undefined => {
+    if (typeSelection === "decision") return ["decision"];
+    if (typeSelection === "log") return ["log"];
+    if (typeSelection === "all") return ["page", "decision", "log"];
+    return undefined;
+  }, [typeSelection]);
+
+  const typeOptions: Array<{
+    value: typeof typeSelection;
+    label: string;
+    disabled?: boolean;
+  }> = [
     { value: "page", label: t("Pages") },
+    {
+      value: "decision",
+      label: t("Decisions", { defaultValue: "Decisions" }),
+    },
+    { value: "log", label: t("Logs", { defaultValue: "Logs" }) },
+    {
+      value: "all",
+      label: t("All pages", { defaultValue: "All pages" }),
+    },
     {
       value: "attachment",
       label: t("Attachments"),
@@ -121,6 +154,7 @@ export function SearchSpotlightFilters({
       spaceId: selectedSpaceId,
       spaceArchived,
       contentType,
+      kinds,
       creatorId: selectedCreatorId,
       labelIds: selectedLabelIds,
       filters: propertyFilters,
@@ -132,6 +166,7 @@ export function SearchSpotlightFilters({
     selectedSpaceId,
     spaceArchived,
     contentType,
+    kinds,
     selectedCreatorId,
     selectedLabelIds,
     propertyFilters,
@@ -164,22 +199,13 @@ export function SearchSpotlightFilters({
     setSelectedLabelIds(labelIds);
   };
 
-  const handleChangeContentType = (value: string) => {
-    setContentType(value);
-
+  const handleChangeTypeSelection = (value: typeof typeSelection) => {
+    setTypeSelection(value);
     if (value === "attachment") {
       setSelectedLabelIds([]);
     }
   };
 
-  const kindFilters = propertyFilters.filter((f) => f.key === "kind");
-  const kindEq = kindFilters.find((f) => f.op === "eq");
-  const kindLabel =
-    kindEq && "value" in kindEq ? String(kindEq.value) : null;
-  const scopeFilters = propertyFilters.filter((f) => f.key === "scope");
-  const scopeEq = scopeFilters.find((f) => f.op === "eq");
-  const scopeLabel =
-    scopeEq && "value" in scopeEq ? String(scopeEq.value) : null;
   const classFilters = propertyFilters.filter((f) => f.key === "type");
   const classEq = classFilters.find((f) => f.op === "eq");
   const classLabel =
@@ -200,18 +226,6 @@ export function SearchSpotlightFilters({
       available: contentType !== "attachment",
     },
     {
-      key: "kind",
-      label: t("Kind", { defaultValue: "Kind" }),
-      icon: IconListDetails,
-      available: contentType !== "attachment",
-    },
-    {
-      key: "scope",
-      label: t("Scope", { defaultValue: "Scope" }),
-      icon: IconListDetails,
-      available: contentType !== "attachment",
-    },
-    {
       key: "verification",
       label: t("Verified", { defaultValue: "Verified" }),
       icon: IconShieldCheck,
@@ -225,24 +239,8 @@ export function SearchSpotlightFilters({
     if (key === "labels")
       return contentType !== "attachment" && selectedLabelIds.length > 0;
     if (key === "class") return classFilters.length > 0;
-    if (key === "kind") return kindFilters.length > 0;
-    if (key === "scope") return scopeFilters.length > 0;
     if (key === "verification") return !!verification;
     return false;
-  };
-
-  const setKindFilters = (next: PropertyFilter[]) => {
-    setPropertyFilters((prev) => [
-      ...prev.filter((f) => f.key !== "kind"),
-      ...next,
-    ]);
-  };
-
-  const setScopeFilters = (next: PropertyFilter[]) => {
-    setPropertyFilters((prev) => [
-      ...prev.filter((f) => f.key !== "scope"),
-      ...next,
-    ]);
   };
 
   const setClassFilters = (next: PropertyFilter[]) => {
@@ -341,21 +339,22 @@ export function SearchSpotlightFilters({
             className={classes.filterButton}
             fw={500}
           >
-            {contentType
-              ? `${t("Type")}: ${contentTypeOptions.find((opt) => opt.value === contentType)?.label || t(contentType === "page" ? "Pages" : "Attachments")}`
-              : t("Type")}
+            {`${t("Type")}: ${
+              typeOptions.find((opt) => opt.value === typeSelection)?.label ??
+              t("Pages")
+            }`}
           </Button>
         </Menu.Target>
         <Menu.Dropdown>
-          {contentTypeOptions.map((option) => (
+          {typeOptions.map((option) => (
             <Menu.Item
               key={option.value}
               component={RadioMenuItem}
-              aria-checked={contentType === option.value}
+              aria-checked={typeSelection === option.value}
               onClick={() =>
                 !option.disabled &&
-                contentType !== option.value &&
-                handleChangeContentType(option.value)
+                typeSelection !== option.value &&
+                handleChangeTypeSelection(option.value)
               }
               disabled={
                 option.disabled || (isAiMode && option.value === "attachment")
@@ -365,13 +364,17 @@ export function SearchSpotlightFilters({
                 <div>
                   <Text size="sm">{option.label}</Text>
                   {option.disabled && <UpgradeBadge mt={4} />}
-                  {!option.disabled && isAiMode && option.value === "attachment" && (
-                    <Text size="xs" mt={4}>
-                      {t("AI Answers not available for attachments")}
-                    </Text>
-                  )}
+                  {!option.disabled &&
+                    isAiMode &&
+                    option.value === "attachment" && (
+                      <Text size="xs" mt={4}>
+                        {t("AI Answers not available for attachments")}
+                      </Text>
+                    )}
                 </div>
-                {contentType === option.value && <IconCheck size={20} aria-hidden />}
+                {typeSelection === option.value && (
+                  <IconCheck size={20} aria-hidden />
+                )}
               </Group>
             </Menu.Item>
           ))}
@@ -469,19 +472,6 @@ export function SearchSpotlightFilters({
               label={t("Class", { defaultValue: "Class" })}
               value={classFilters}
               onChange={setClassFilters}
-              optionsOverride={[
-                "Event",
-                "Decision",
-                "Person",
-                "Team",
-                "Task",
-                "Project",
-                "Programme",
-                "Service",
-                "Hub",
-                "Proposal",
-                "Reference",
-              ]}
               position="bottom-start"
               width={250}
               zIndex={getDefaultZIndex("max")}
@@ -502,74 +492,6 @@ export function SearchSpotlightFilters({
                 {classLabel
                   ? `${t("Class", { defaultValue: "Class" })}: ${classLabel}`
                   : t("Class", { defaultValue: "Class" })}
-              </Button>
-            </PropertyFilterMenu>
-          );
-        }
-
-        if (filterKey === "kind") {
-          return (
-            <PropertyFilterMenu
-              key="kind"
-              propertyKey="kind"
-              label={t("Kind", { defaultValue: "Kind" })}
-              value={kindFilters}
-              onChange={setKindFilters}
-              optionsOverride={["page", "decision", "log"]}
-              position="bottom-start"
-              width={250}
-              zIndex={getDefaultZIndex("max")}
-              opened={openedFilter === "kind"}
-              onOpenChange={(opened) =>
-                setOpenedFilter(opened ? "kind" : null)
-              }
-            >
-              <Button
-                variant="subtle"
-                color="gray"
-                size="sm"
-                rightSection={<IconChevronDown size={14} />}
-                leftSection={<IconListDetails size={16} />}
-                className={classes.filterButton}
-                fw={500}
-              >
-                {kindLabel
-                  ? `${t("Kind", { defaultValue: "Kind" })}: ${kindLabel}`
-                  : t("Kind", { defaultValue: "Kind" })}
-              </Button>
-            </PropertyFilterMenu>
-          );
-        }
-
-        if (filterKey === "scope") {
-          return (
-            <PropertyFilterMenu
-              key="scope"
-              propertyKey="scope"
-              label={t("Scope", { defaultValue: "Scope" })}
-              value={scopeFilters}
-              onChange={setScopeFilters}
-              optionsOverride={["own", "learned"]}
-              position="bottom-start"
-              width={250}
-              zIndex={getDefaultZIndex("max")}
-              opened={openedFilter === "scope"}
-              onOpenChange={(opened) =>
-                setOpenedFilter(opened ? "scope" : null)
-              }
-            >
-              <Button
-                variant="subtle"
-                color="gray"
-                size="sm"
-                rightSection={<IconChevronDown size={14} />}
-                leftSection={<IconListDetails size={16} />}
-                className={classes.filterButton}
-                fw={500}
-              >
-                {scopeLabel
-                  ? `${t("Scope", { defaultValue: "Scope" })}: ${scopeLabel}`
-                  : t("Scope", { defaultValue: "Scope" })}
               </Button>
             </PropertyFilterMenu>
           );

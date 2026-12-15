@@ -201,6 +201,7 @@ export const RETIRED_KEYS = [
   'repo',
   'date',
   'kind',
+  'scope',
   'sources',
   'mondayItem',
   'conformsTo',

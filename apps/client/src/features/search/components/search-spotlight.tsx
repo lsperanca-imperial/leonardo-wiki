@@ -32,6 +32,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     spaceId?: string | null;
     spaceArchived?: boolean;
     contentType?: string;
+    kinds?: Array<"page" | "decision" | "log">;
     creatorId?: string | null;
     labelIds?: string[];
     filters?: import("@/features/search/types/search.types").PropertyFilter[];
@@ -44,6 +45,10 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   const [isAiMode, setIsAiMode] = useState(false);
   const isArchivedSpaceSelected = !!filters.spaceArchived;
   const archivedAiNote = t("AI answers don't cover archived spaces.");
+  const hasNonDefaultKinds = Boolean(
+    filters.kinds?.length &&
+      !(filters.kinds.length === 1 && filters.kinds[0] === "page"),
+  );
 
   // Build unified search params
   const searchParams = useMemo(() => {
@@ -81,8 +86,12 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
       params.includeArchived = true;
     }
 
+    if (hasNonDefaultKinds) {
+      params.kinds = filters.kinds;
+    }
+
     return params;
-  }, [debouncedSearchQuery, filters]);
+  }, [debouncedSearchQuery, filters, hasNonDefaultKinds]);
 
   const {
     data: searchResults,
@@ -128,7 +137,8 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     (filters.labelIds?.length ?? 0) > 0 ||
     !!filters.creatorId ||
     (filters.filters?.length ?? 0) > 0 ||
-    !!filters.verification;
+    !!filters.verification ||
+    hasNonDefaultKinds;
   // while the debounce is pending the empty list is not a settled "no results"
   const isQuerySettled = query === debouncedSearchQuery;
 

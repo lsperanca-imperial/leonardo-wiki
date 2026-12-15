@@ -14,7 +14,7 @@ import {
   propertySortExpr,
   resolveBrowseSort,
 } from '../../leonardo/query/browse-sort';
-import { kindSql, scopeSql } from '../../leonardo/kinds/kind-scope';
+import { hasNonDefaultKinds, kindSql } from '../../leonardo/kinds/kind-scope';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const tsquery = require('pg-tsquery')();
@@ -41,13 +41,15 @@ export class SearchService {
     const labelIds = [...new Set(searchParams.labelIds ?? [])];
     const propertyFilters = searchParams.filters ?? [];
     const verification = searchParams.verification;
-    // selected filters (labels, creator, properties, verification) are browsable without a query
+    // selected filters (labels, creator, properties, verification, non-default
+    // kinds) are browsable without a query
     const browseByFilters =
       query.length < 1 &&
       (labelIds.length > 0 ||
         Boolean(searchParams.creatorId) ||
         propertyFilters.length > 0 ||
-        Boolean(verification));
+        Boolean(verification) ||
+        hasNonDefaultKinds(searchParams.kinds));
 
     if (query.length < 1 && !browseByFilters) {
       return { items: [] };
@@ -172,7 +174,6 @@ export class SearchService {
         ),
       )
       .where(kindSql(searchParams.kinds, searchParams.filters))
-      .where(scopeSql(searchParams.scopes, searchParams.filters))
       .$if(browseByFilters, (qb) => {
         const order = resolveBrowseSort(searchParams.sort, definitions);
         if (order.kind === 'column') return qb.orderBy(order.column, order.dir);
@@ -381,7 +382,6 @@ export class SearchService {
         .where('deletedAt', 'is', null)
         .where('workspaceId', '=', workspaceId)
         .where(kindSql())
-        .where(scopeSql())
         .limit(limit);
 
       // search all spaces the user has access to, prioritizing the current space

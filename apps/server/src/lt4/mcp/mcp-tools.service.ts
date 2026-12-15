@@ -120,7 +120,6 @@ export class McpToolsService implements OnModuleInit {
           includeSuperseded: z.boolean().optional(),
           includeEnded: z.boolean().optional(),
           kinds: z.array(z.enum(['page', 'decision', 'log'])).optional(),
-          scopes: z.array(z.enum(['own', 'learned'])).optional(),
         }),
         annotations: { readOnlyHint: true },
       },
@@ -133,7 +132,6 @@ export class McpToolsService implements OnModuleInit {
         includeSuperseded,
         includeEnded,
         kinds,
-        scopes,
         limit,
         cursor,
       }) =>
@@ -149,7 +147,6 @@ export class McpToolsService implements OnModuleInit {
               includeSuperseded,
               includeEnded,
               kinds,
-              scopes,
               cursor,
               limit: pageLimit,
             } as any,

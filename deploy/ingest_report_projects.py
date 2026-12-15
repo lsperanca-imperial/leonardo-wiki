@@ -119,7 +119,6 @@ def batch_markdown(batch_id: str, title: str, parent: str, paths: list[str]) -> 
         f"title: {title}\n"
         f"owner: person:llohann\n"
         f"isPartOf: {parent}\n"
-        f"scope: own\n"
         f"---\n\n"
         f"# {body_title}\n\n"
         f"Tier A Box batch `{batch_id}`. "

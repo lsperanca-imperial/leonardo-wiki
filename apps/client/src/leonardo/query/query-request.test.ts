@@ -32,10 +32,6 @@ describe("queryRequest", () => {
       "page",
       "decision",
     ]);
-    expect(queryRequest({ ...base, scopes: ["own", "learned"] }).scopes).toEqual([
-      "own",
-      "learned",
-    ]);
   });
 
   it("sends exists without a value", () => {

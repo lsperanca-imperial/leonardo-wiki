@@ -52,6 +52,7 @@ describe('ontology', () => {
     expect(schema.relations.map((r) => r.key)).toContain('externalRefs');
     expect(schema.relations.map((r) => r.key)).not.toContain('mondayItem');
     expect(schema.relations.map((r) => r.key)).not.toContain('sources');
+    expect(schema.relations.map((r) => r.key)).not.toContain('scope');
     expect(schema.legacyTypes.Determination).toBe('Decision');
   });
 
@@ -125,6 +126,7 @@ describe('ontology', () => {
     expect(keys).toContain('externalRefs');
     expect(keys).not.toContain('mondayItem');
     expect(keys).not.toContain('sources');
+    expect(keys).not.toContain('scope');
     expect(keys).not.toContain('hub');
     expect(keys).not.toContain('repo');
     const owner = seeds.find((s) => s.key === 'owner');
@@ -174,11 +176,6 @@ relations:
     vocab: sectio:sources
     kind: list
     cardinality: 0..many
-  scope:
-    vocab: sectio:scope
-    kind: enum
-    values: [own, learned]
-    cardinality: 0..1
   actualStartDate:
     vocab: gist:actualStartDate
     kind: date
@@ -215,7 +212,6 @@ query_kinds:
   - page: everything
   - decision: [Determination]
   - log: [Event]
-query_scopes: [own, learned]
 `;
     // brandNewKey is not in SPRINT1_KEYS — prove loader surfaces it on the schema object.
     const schema = loadSectioSchema(fixture);

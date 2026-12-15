@@ -26,6 +26,16 @@ export function useUnifiedSearch(
   const isAttachmentSearch =
     params.contentType === "attachment" && hasAttachmentIndexing;
   const searchType = isAttachmentSearch ? "attachment" : "page";
+  const hasNonDefaultKinds = Boolean(
+    params.kinds?.length &&
+      !(params.kinds.length === 1 && params.kinds[0] === "page"),
+  );
+  const hasBrowseFilters =
+    (params.labelIds?.length ?? 0) > 0 ||
+    !!params.creatorId ||
+    (params.filters?.length ?? 0) > 0 ||
+    !!params.verification ||
+    hasNonDefaultKinds;
 
   return useQuery({
     queryKey: ["unified-search", searchType, params],
@@ -39,24 +49,11 @@ export function useUnifiedSearch(
         return await searchPage(backendParams);
       }
     },
-    enabled:
-      (!!params.query ||
-        (params.labelIds?.length ?? 0) > 0 ||
-        !!params.creatorId ||
-        (params.filters?.length ?? 0) > 0 ||
-        !!params.verification) &&
-      enabled,
+    enabled: (!!params.query || hasBrowseFilters) && enabled,
     // keep previous results only within the same search type; page results
     // rendered as attachments (or vice versa) crash on missing fields
     placeholderData: (previousData, previousQuery) => {
-      if (
-        !params.query &&
-        !params.labelIds?.length &&
-        !params.creatorId &&
-        !params.filters?.length &&
-        !params.verification
-      )
-        return undefined;
+      if (!params.query && !hasBrowseFilters) return undefined;
       if (previousQuery && previousQuery.queryKey[1] !== searchType) {
         return undefined;
       }
