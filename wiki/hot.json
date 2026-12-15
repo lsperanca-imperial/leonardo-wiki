@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-14T14:36:00+01:00",
+  "updated": "2026-12-15T07:04:00+01:00",
   "hub": "leonardo-wiki",
   "do_next": "Scope then ingest Tier A batches 76–125 only after an explicit ask; leave Monday 2926905206 open until Box pointer leaf and remaining batches land.",
   "notes": [
+    "Merge property saves allow progressive Class/Id fill; Class menu uses ontology options including Skill (event:2026-12-15-class-id-skill-menu).",
     "Part of (isPartOf) save now syncs parentPageId and refreshes the sidebar (event:2026-12-14-part-of-tree-sync).",
-    "Live ingest through batch 75 (Output/Papers/Projects merges). index.json notes updated under work/tier-a-batches.",
-    "Skill class live on 0.1.0-leonardo.14; mcp_instructions broadcast Cowork capture mandate.",
+    "Live ingest through batch 75. Skill class on schema; deploy still needed for UI fixes.",
     "Backup dump and Imperial SSO still open."
   ]
 }

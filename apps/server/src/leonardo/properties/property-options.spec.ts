@@ -1,6 +1,7 @@
 import { PropertyService } from './property.service';
 import { PropertyDefinition } from './property.types';
 import { BadRequestException } from '@nestjs/common';
+import { LeonardoErrorCode } from '../errors';
 
 function svc() {
   return new PropertyService(
@@ -37,6 +38,28 @@ const tagsDef: PropertyDefinition = {
   required: false,
   sortOrder: 1,
   options: ['a', 'b'],
+};
+
+const typeDef: PropertyDefinition = {
+  id: '3',
+  workspaceId: 'w',
+  key: 'type',
+  label: 'Class',
+  type: 'text',
+  required: true,
+  sortOrder: 0,
+  options: ['Reference', 'Skill', 'Hub'],
+};
+
+const idDef: PropertyDefinition = {
+  id: '4',
+  workspaceId: 'w',
+  key: 'id',
+  label: 'Id',
+  type: 'id',
+  required: true,
+  sortOrder: 1,
+  options: null,
 };
 
 describe('property options validation', () => {
@@ -83,5 +106,69 @@ describe('property options validation', () => {
       true,
     );
     expect(next.tags).toEqual(['a', 'b']);
+  });
+});
+
+describe('progressive required fields on merge', () => {
+  const defs = [typeDef, idDef];
+
+  it('merge type alone into empty properties succeeds', () => {
+    const s = svc();
+    const next = s.validateAgainstSchema(
+      { type: 'Reference' },
+      defs,
+      {},
+      true,
+    );
+    expect(next.type).toBe('Reference');
+    expect(next.id).toBeUndefined();
+  });
+
+  it('merge id alone into empty properties succeeds', () => {
+    const s = svc();
+    const next = s.validateAgainstSchema(
+      { id: 'reference:foo' },
+      defs,
+      {},
+      true,
+    );
+    expect(next.id).toBe('reference:foo');
+    expect(next.type).toBeUndefined();
+  });
+
+  it('merge clearing a required key in the patch fails CARDINALITY', () => {
+    const s = svc();
+    expect(() =>
+      s.validateAgainstSchema(
+        { type: '' },
+        defs,
+        { type: 'Reference', id: 'reference:foo' },
+        true,
+      ),
+    ).toThrow(BadRequestException);
+    try {
+      s.validateAgainstSchema(
+        { type: '' },
+        defs,
+        { type: 'Reference', id: 'reference:foo' },
+        true,
+      );
+    } catch (e: any) {
+      expect(e.getResponse().code).toBe(LeonardoErrorCode.CARDINALITY);
+      expect(e.getResponse().details.key).toBe('type');
+    }
+  });
+
+  it('full replace with only type and no id fails CARDINALITY', () => {
+    const s = svc();
+    expect(() =>
+      s.validateAgainstSchema({ type: 'Reference' }, defs, {}, false),
+    ).toThrow(BadRequestException);
+    try {
+      s.validateAgainstSchema({ type: 'Reference' }, defs, {}, false);
+    } catch (e: any) {
+      expect(e.getResponse().code).toBe(LeonardoErrorCode.CARDINALITY);
+      expect(e.getResponse().details.key).toBe('id');
+    }
   });
 });

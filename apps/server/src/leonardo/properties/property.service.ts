@@ -388,7 +388,15 @@ export class PropertyService {
       const def = declared.get(key)!;
       next[key] = this.coerceValue(def.type, value, key, def.options);
     }
-    for (const def of definitions) {
+    // On merge (property panel saves one key at a time), only enforce
+    // required for keys in this patch so Class and Id can be filled
+    // progressively on a new page. Full replace still checks every required key.
+    const requiredDefs = merge
+      ? definitions.filter((d) =>
+          Object.prototype.hasOwnProperty.call(incoming, d.key),
+        )
+      : definitions;
+    for (const def of requiredDefs) {
       if (
         def.required &&
         (next[def.key] === undefined ||

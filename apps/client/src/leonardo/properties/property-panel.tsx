@@ -31,20 +31,6 @@ type Props = {
   onFilterByProperty?: (key: string, value: unknown) => void;
 };
 
-const TYPE_OPTIONS = [
-  "Event",
-  "Decision",
-  "Person",
-  "Team",
-  "Task",
-  "Project",
-  "Programme",
-  "Service",
-  "Hub",
-  "Proposal",
-  "Reference",
-].map((t) => ({ value: t, label: t }));
-
 export function PropertyPanel({ pageId, editable, onFilterByProperty }: Props) {
   const { t } = useTranslation();
   const store = useStore();
@@ -181,11 +167,15 @@ function PropertyRow({
   const optionData = options.map((o) => ({ value: o, label: o }));
 
   if (def.key === "type") {
+    const classData = (def.options ?? []).map((o) => ({
+      value: o,
+      label: o,
+    }));
     return (
       <Select
         size="xs"
         label="Class"
-        data={TYPE_OPTIONS}
+        data={classData}
         value={value == null || value === "" ? null : String(value)}
         disabled={!editable}
         searchable
