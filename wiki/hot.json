@@ -1,8 +1,9 @@
 {
-  "updated": "2026-12-15T07:36:00+01:00",
+  "updated": "2026-12-15T08:03:00+01:00",
   "hub": "leonardo-wiki",
   "do_next": "Scope then ingest Tier A batches 76–125 only after an explicit ask; leave Monday 2926905206 open until Box pointer leaf and remaining batches land.",
   "notes": [
+    "Graph sections now keep only upstream Depends on; Blocks inverted onto the blocked page and repo pages moved into isAbout (event:2026-12-15-cleanup-graph-sections).",
     "Leftover [[wikilinks]] rewritten to internal links via deploy/resolve_wikilinks.py; 138 pages, 674 backlinks rebuilt (event:2026-12-15-resolve-leftover-wikilinks).",
     "Search Spotlight Type merges Pages/Decisions/Logs/All pages/Attachments; ontology scope (own/learned) retired via RETIRED_KEYS (event:2026-12-15-merge-type-retire-scope).",
     "Merge property saves allow progressive Class/Id fill; Class menu uses ontology options including Skill (event:2026-12-15-class-id-skill-menu).",
