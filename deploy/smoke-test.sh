@@ -149,8 +149,9 @@ else
   bad "human hub create ($HTTP_CODE) $HTTP_BODY"
 fi
 
-# --- child page with frontmatter ---
-raw="$(api POST /api/pages/create "{\"spaceId\":\"$SPACE_ID\",\"parentPageId\":\"$HUB_ID\",\"title\":\"Child FM\",\"content\":\"---\\nowner: Lian\\n---\\n# Body\",\"format\":\"markdown\"}")"
+# --- child page with frontmatter (owner is a workspace account email → UUID) ---
+OWNER_EMAIL="admin@leonardocentre.local"
+raw="$(api POST /api/pages/create "{\"spaceId\":\"$SPACE_ID\",\"parentPageId\":\"$HUB_ID\",\"title\":\"Child FM\",\"content\":\"---\\nowner: ${OWNER_EMAIL}\\n---\\n# Body\",\"format\":\"markdown\"}")"
 split_body_code "$raw"
 CHILD_ID="$(printf '%s' "$HTTP_BODY" | jget 'd.get("id")')"
 if [[ "$HTTP_CODE" == "200" && -n "$CHILD_ID" ]]; then
@@ -158,7 +159,11 @@ if [[ "$HTTP_CODE" == "200" && -n "$CHILD_ID" ]]; then
   raw="$(api POST /api/leonardo/properties/get "{\"pageId\":\"$CHILD_ID\"}")"
   split_body_code "$raw"
   owner="$(printf '%s' "$HTTP_BODY" | jget '(d.get("properties") or {}).get("owner")')"
-  if [[ "$owner" == "Lian" ]]; then ok "frontmatter → properties.owner=Lian"; else bad "properties.owner='$owner' body=$HTTP_BODY"; fi
+  if [[ "$owner" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+    ok "frontmatter → properties.owner=UUID ($owner)"
+  else
+    bad "properties.owner='$owner' body=$HTTP_BODY"
+  fi
 else
   bad "child create ($HTTP_CODE) $HTTP_BODY"
 fi

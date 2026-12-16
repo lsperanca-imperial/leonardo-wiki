@@ -276,8 +276,10 @@ export class PageController {
     );
 
     if (propertiesFromFm && Object.keys(propertiesFromFm).length > 0) {
+      // Merge on create: frontmatter may be partial (e.g. owner only). Full
+      // replace would fail CARDINALITY for required id/title/type.
       await this.properties.setProperties(user, page.id, propertiesFromFm, {
-        merge: false,
+        merge: true,
       });
     }
 
